@@ -1,4 +1,5 @@
 import '../../features/auth/data/account_repository.dart';
+import '../../features/career/data/career_repository.dart';
 import '../../features/catalog/data/catalog_repository.dart';
 import '../../features/certificates/data/certificates_repository.dart';
 import '../../features/checkout/data/orders_repository.dart';
@@ -36,6 +37,7 @@ class AppDependencies {
   static LiveRepository? _live;
   static PortfolioRepository? _portfolio;
   static JobsRepository? _jobs;
+  static CareerRepository? _career;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -145,6 +147,13 @@ class AppDependencies {
 
   static set jobsRepository(JobsRepository value) => _jobs = value;
 
+  static CareerRepository get careerRepository =>
+      _career ??= ApiConfig.useMockAuth
+          ? const OfflineCareerRepository()
+          : ApiCareerRepository(apiClient);
+
+  static set careerRepository(CareerRepository value) => _career = value;
+
   static void reset() {
     _client = null;
     _auth = null;
@@ -162,5 +171,6 @@ class AppDependencies {
     _live = null;
     _portfolio = null;
     _jobs = null;
+    _career = null;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
 import 'package:ab_learning_app/features/auth/data/account_repository.dart';
+import 'package:ab_learning_app/features/career/data/career_repository.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
 import 'package:ab_learning_app/features/checkout/data/orders_repository.dart';
 import 'package:ab_learning_app/features/certificates/data/certificates_repository.dart';
@@ -43,6 +44,7 @@ void installMockAuth() {
     AppDependencies.communityRepository = const OfflineCommunityRepository();
     AppDependencies.liveRepository = const OfflineLiveRepository();
     AppDependencies.jobsRepository = const OfflineJobsRepository();
+    AppDependencies.careerRepository = const OfflineCareerRepository();
     AppDependencies.portfolioRepository = const OfflinePortfolioRepository();
   });
   tearDown(AppDependencies.reset);

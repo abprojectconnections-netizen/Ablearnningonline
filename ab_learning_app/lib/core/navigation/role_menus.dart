@@ -81,7 +81,7 @@ const List<RoleNavItem> learnerSidebar = <RoleNavItem>[
   RoleNavItem('Live', Icons.live_tv_rounded, '/live'),
   RoleNavItem('Community', Icons.forum_rounded, '/community'),
   RoleNavItem('AI Tutor', Icons.smart_toy_rounded, '/tutor'),
-  RoleNavItem('Career', Icons.trending_up_rounded, null),
+  RoleNavItem('Career', Icons.trending_up_rounded, '/career'),
   RoleNavItem('Portfolio', Icons.badge_rounded, '/portfolio'),
   RoleNavItem('Jobs', Icons.work_rounded, '/jobs'),
   RoleNavItem('Wallet', Icons.account_balance_wallet_rounded, '/wallet'),
