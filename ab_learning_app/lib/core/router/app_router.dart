@@ -184,8 +184,7 @@ class AppRouter {
             path: '/portfolio',
             builder: (context, state) => const PortfolioScreen()),
         // Any signed-in role: not listed in _rolePrefixForPath on purpose.
-        GoRoute(
-            path: '/jobs', builder: (context, state) => const JobsScreen()),
+        GoRoute(path: '/jobs', builder: (context, state) => const JobsScreen()),
         GoRoute(
           path: '/jobs/:id',
           builder: (context, state) =>
