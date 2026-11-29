@@ -7,6 +7,7 @@ import '../../features/explore/data/explore_repository.dart';
 import '../../features/learn/data/learn_repository.dart';
 import '../../features/live/data/live_repository.dart';
 import '../../features/notifications/data/notifications_repository.dart';
+import '../../features/portfolio/data/portfolio_repository.dart';
 import '../../features/quiz/data/quiz_repository.dart';
 import '../../features/reviews/data/reviews_repository.dart';
 import '../../features/tutor/data/tutor_repository.dart';
@@ -32,6 +33,7 @@ class AppDependencies {
   static CertificatesRepository? _certificates;
   static CommunityRepository? _community;
   static LiveRepository? _live;
+  static PortfolioRepository? _portfolio;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -127,6 +129,14 @@ class AppDependencies {
 
   static set liveRepository(LiveRepository value) => _live = value;
 
+  static PortfolioRepository get portfolioRepository =>
+      _portfolio ??= ApiConfig.useMockAuth
+          ? const OfflinePortfolioRepository()
+          : ApiPortfolioRepository(apiClient);
+
+  static set portfolioRepository(PortfolioRepository value) =>
+      _portfolio = value;
+
   static void reset() {
     _client = null;
     _auth = null;
@@ -142,5 +152,6 @@ class AppDependencies {
     _certificates = null;
     _community = null;
     _live = null;
+    _portfolio = null;
   }
 }

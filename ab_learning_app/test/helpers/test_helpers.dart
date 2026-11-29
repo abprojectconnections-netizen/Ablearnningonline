@@ -7,6 +7,7 @@ import 'package:ab_learning_app/features/community/data/community_repository.dar
 import 'package:ab_learning_app/features/explore/data/explore_repository.dart';
 import 'package:ab_learning_app/features/learn/data/learn_repository.dart';
 import 'package:ab_learning_app/features/live/data/live_repository.dart';
+import 'package:ab_learning_app/features/portfolio/data/portfolio_repository.dart';
 import 'package:ab_learning_app/features/notifications/data/notifications_repository.dart';
 import 'package:ab_learning_app/features/reviews/data/reviews_repository.dart';
 import 'package:ab_learning_app/features/wallet/data/wallet_repository.dart';
@@ -40,6 +41,7 @@ void installMockAuth() {
         const OfflineCertificatesRepository();
     AppDependencies.communityRepository = const OfflineCommunityRepository();
     AppDependencies.liveRepository = const OfflineLiveRepository();
+    AppDependencies.portfolioRepository = const OfflinePortfolioRepository();
   });
   tearDown(AppDependencies.reset);
 }
