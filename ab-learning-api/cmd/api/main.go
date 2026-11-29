@@ -12,6 +12,7 @@ import (
 
 	"github.com/ablearning/api/internal/admin"
 	"github.com/ablearning/api/internal/auth"
+	"github.com/ablearning/api/internal/career"
 	"github.com/ablearning/api/internal/certificate"
 	"github.com/ablearning/api/internal/community"
 	"github.com/ablearning/api/internal/config"
@@ -67,6 +68,9 @@ func main() {
 		if err := database.SeedDevQuizzes(db); err != nil {
 			log.Fatalf("seed quizzes: %v", err)
 		}
+		if err := database.SeedDevCareerPaths(db); err != nil {
+			log.Fatalf("seed career paths: %v", err)
+		}
 	}
 
 	mux := http.NewServeMux()
@@ -100,6 +104,7 @@ func main() {
 	live.NewHandler(live.NewService(live.NewRepository(db))).RegisterRoutes(mux, protected)
 	portfolio.NewHandler(portfolio.NewService(portfolio.NewRepository(db))).RegisterRoutes(mux, protected)
 	jobs.NewHandler(jobs.NewService(jobs.NewRepository(db))).RegisterRoutes(mux, protected)
+	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
 	payments.NewHandler(payments.NewService(payments.NewRepository(db), payments.NewSandboxProvider(cfg.PaymentWebhookSecret))).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
 		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20,
