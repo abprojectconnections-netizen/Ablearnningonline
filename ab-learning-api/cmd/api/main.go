@@ -22,6 +22,7 @@ import (
 	"github.com/ablearning/api/internal/home"
 	"github.com/ablearning/api/internal/httpx"
 	"github.com/ablearning/api/internal/instructor"
+	"github.com/ablearning/api/internal/jobs"
 	"github.com/ablearning/api/internal/learning"
 	"github.com/ablearning/api/internal/live"
 	"github.com/ablearning/api/internal/middleware"
@@ -98,6 +99,7 @@ func main() {
 	community.NewHandler(community.NewService(community.NewRepository(db))).RegisterRoutes(mux, protected)
 	live.NewHandler(live.NewService(live.NewRepository(db))).RegisterRoutes(mux, protected)
 	portfolio.NewHandler(portfolio.NewService(portfolio.NewRepository(db))).RegisterRoutes(mux, protected)
+	jobs.NewHandler(jobs.NewService(jobs.NewRepository(db))).RegisterRoutes(mux, protected)
 	payments.NewHandler(payments.NewService(payments.NewRepository(db), payments.NewSandboxProvider(cfg.PaymentWebhookSecret))).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
 		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20,
