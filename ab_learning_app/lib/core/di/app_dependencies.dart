@@ -4,6 +4,7 @@ import '../../features/certificates/data/certificates_repository.dart';
 import '../../features/checkout/data/orders_repository.dart';
 import '../../features/community/data/community_repository.dart';
 import '../../features/explore/data/explore_repository.dart';
+import '../../features/jobs/data/jobs_repository.dart';
 import '../../features/learn/data/learn_repository.dart';
 import '../../features/live/data/live_repository.dart';
 import '../../features/notifications/data/notifications_repository.dart';
@@ -34,6 +35,7 @@ class AppDependencies {
   static CommunityRepository? _community;
   static LiveRepository? _live;
   static PortfolioRepository? _portfolio;
+  static JobsRepository? _jobs;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -137,6 +139,12 @@ class AppDependencies {
   static set portfolioRepository(PortfolioRepository value) =>
       _portfolio = value;
 
+  static JobsRepository get jobsRepository => _jobs ??= ApiConfig.useMockAuth
+      ? const OfflineJobsRepository()
+      : ApiJobsRepository(apiClient);
+
+  static set jobsRepository(JobsRepository value) => _jobs = value;
+
   static void reset() {
     _client = null;
     _auth = null;
@@ -153,5 +161,6 @@ class AppDependencies {
     _community = null;
     _live = null;
     _portfolio = null;
+    _jobs = null;
   }
 }

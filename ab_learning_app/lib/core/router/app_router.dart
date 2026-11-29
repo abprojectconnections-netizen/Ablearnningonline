@@ -47,6 +47,8 @@ import '../../features/profile/presentation/portfolio_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
+import '../../features/jobs/presentation/job_detail_screen.dart';
+import '../../features/jobs/presentation/jobs_screen.dart';
 import '../../features/live/presentation/instructor_live_screen.dart';
 import '../../features/live/presentation/live_detail_screen.dart';
 import '../../features/live/presentation/live_list_screen.dart';
@@ -182,6 +184,13 @@ class AppRouter {
             path: '/portfolio',
             builder: (context, state) => const PortfolioScreen()),
         // Any signed-in role: not listed in _rolePrefixForPath on purpose.
+        GoRoute(
+            path: '/jobs', builder: (context, state) => const JobsScreen()),
+        GoRoute(
+          path: '/jobs/:id',
+          builder: (context, state) =>
+              JobDetailScreen(jobId: state.pathParameters['id'] ?? ''),
+        ),
         GoRoute(
             path: '/live', builder: (context, state) => const LiveListScreen()),
         GoRoute(
