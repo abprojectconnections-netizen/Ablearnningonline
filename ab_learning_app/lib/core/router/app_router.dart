@@ -47,6 +47,7 @@ import '../../features/profile/presentation/portfolio_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/profile/presentation/wallet_screen.dart';
+import '../../features/admin/settings/admin_settings_screen.dart';
 import '../../features/career/presentation/career_screen.dart';
 import '../../features/jobs/presentation/job_detail_screen.dart';
 import '../../features/jobs/presentation/jobs_screen.dart';
@@ -411,6 +412,11 @@ class AppRouter {
           path: '/admin/settings',
           builder: (context, state) => _rolePage(AppRole.admin,
               '/admin/settings', 'Settings', const AdminSettingsScreen()),
+        ),
+        GoRoute(
+          path: '/admin/audit',
+          builder: (context, state) => _rolePage(AppRole.admin, '/admin/audit',
+              'Audit Log', const AdminAuditLogScreen()),
         ),
       ],
     );

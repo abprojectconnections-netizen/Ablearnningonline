@@ -404,46 +404,6 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
       );
 }
 
-class AdminSettingsScreen extends StatefulWidget {
-  const AdminSettingsScreen({super.key});
-  @override
-  State<AdminSettingsScreen> createState() => _AdminSettingsScreenState();
-}
-
-class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
-  bool maintenance = false;
-  bool registration = true;
-  bool moderation = true;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ตั้งค่าระบบ')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('การตั้งค่าทั่วไป', style: AppTypography.h2),
-          const SizedBox(height: 10),
-          _Panel(
-              child: Column(children: [
-            SwitchListTile(
-                title: const Text('โหมดบำรุงรักษา'),
-                subtitle: const Text('จำกัดการเข้าใช้งานชั่วคราว'),
-                value: maintenance,
-                onChanged: (v) => setState(() => maintenance = v)),
-            const Divider(height: 1),
-            SwitchListTile(
-                title: const Text('เปิดรับสมาชิกใหม่'),
-                value: registration,
-                onChanged: (v) => setState(() => registration = v)),
-            const Divider(height: 1),
-            SwitchListTile(
-                title: const Text('ตรวจสอบคอร์สก่อนเผยแพร่'),
-                value: moderation,
-                onChanged: (v) => setState(() => moderation = v)),
-          ])),
-          const SizedBox(height: 8),
-          const Text('การเปลี่ยนแปลงมีผลในตัวอย่างนี้เท่านั้น',
-              style: AppTypography.caption),
-        ]),
-      );
-}
 
 class _Panel extends StatelessWidget {
   const _Panel({required this.child});
