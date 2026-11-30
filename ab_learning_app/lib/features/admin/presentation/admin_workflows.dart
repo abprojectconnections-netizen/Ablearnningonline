@@ -404,7 +404,6 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
       );
 }
 
-
 class _Panel extends StatelessWidget {
   const _Panel({required this.child});
   final Widget child;
