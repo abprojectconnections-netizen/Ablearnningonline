@@ -34,6 +34,7 @@ import (
 	"github.com/ablearning/api/internal/quiz"
 	"github.com/ablearning/api/internal/reviews"
 	"github.com/ablearning/api/internal/security"
+	"github.com/ablearning/api/internal/settings"
 	"github.com/ablearning/api/internal/wallet"
 )
 
@@ -105,6 +106,7 @@ func main() {
 	portfolio.NewHandler(portfolio.NewService(portfolio.NewRepository(db))).RegisterRoutes(mux, protected)
 	jobs.NewHandler(jobs.NewService(jobs.NewRepository(db))).RegisterRoutes(mux, protected)
 	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
+	settings.NewHandler(settings.NewService(settings.NewRepository(db))).RegisterRoutes(mux, protected)
 	payments.NewHandler(payments.NewService(payments.NewRepository(db), payments.NewSandboxProvider(cfg.PaymentWebhookSecret))).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
 		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20,
