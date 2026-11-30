@@ -156,13 +156,16 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         children: [
           AppCard(
             padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _tile(items[i]),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _tile(items[i]),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 8),
