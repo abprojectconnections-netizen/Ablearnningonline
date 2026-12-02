@@ -31,7 +31,16 @@ class KpiCard extends StatelessWidget {
                 AppTypography.caption.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),
-          Text(stat.value, style: AppTypography.h1.copyWith(fontSize: 20)),
+          // Long amounts shrink to stay on one line instead of overflowing.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              stat.value,
+              maxLines: 1,
+              style: AppTypography.h1.copyWith(fontSize: 20),
+            ),
+          ),
           if (stat.deltaLabel != null) ...[
             const SizedBox(height: 4),
             Row(
