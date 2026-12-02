@@ -5,7 +5,6 @@ import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
-import '../../../data/mock/mock_repository.dart';
 
 class InstructorDraft {
   InstructorDraft(
@@ -294,37 +293,5 @@ class _InstructorAnalyticsScreenState
       appBar: AppBar(title: const Text('Course Analytics')),
       body: body,
     );
-  }
-}
-
-class InstructorCourseDetailsScreen extends StatelessWidget {
-  const InstructorCourseDetailsScreen({super.key, required this.courseId});
-  final String courseId;
-
-  @override
-  Widget build(BuildContext context) {
-    final course = MockRepository.courseById(courseId);
-    return Scaffold(
-        appBar: AppBar(title: const Text('Course Overview')),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          Text(course.title, style: AppTypography.h1),
-          const SizedBox(height: 8),
-          Text(course.description, style: AppTypography.body),
-          const SizedBox(height: 16),
-          Text(
-              '${course.totalLessons} lessons · ${course.students} learners · ${course.rating.toStringAsFixed(1)} ★',
-              style: AppTypography.caption
-                  .copyWith(color: AppColors.textSecondary)),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-              onPressed: () => context.push('/instructor/analytics'),
-              icon: const Icon(Icons.analytics_outlined),
-              label: const Text('ดู Analytics')),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-              onPressed: () => context.push('/instructor/create-course'),
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('สร้างฉบับแก้ไข')),
-        ]));
   }
 }

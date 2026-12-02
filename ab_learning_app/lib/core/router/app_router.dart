@@ -5,17 +5,12 @@ import '../../data/mock/models.dart';
 import '../../data/mock/current_user.dart';
 import '../di/providers.dart';
 import '../network/api_client.dart';
-import '../../features/auth/data/auth_repository.dart';
 import '../../features/admin/presentation/admin_dashboard_screen.dart';
-import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
-import '../../features/auth/presentation/register_screen.dart';
 import '../../features/corporate/presentation/corporate_dashboard_screen.dart';
 import '../../features/corporate/presentation/corporate_workflows.dart';
-import '../../features/course/presentation/course_detail_screen.dart';
 import '../../features/course/presentation/curriculum_screen.dart';
 import '../../features/course/presentation/payment_screen.dart';
-import '../../features/course/presentation/video_player_screen.dart';
 import '../../features/employer/presentation/employer_dashboard_screen.dart';
 import '../../features/employer/presentation/employer_workflows.dart';
 import '../../features/instructor/presentation/instructor_dashboard_screen.dart';
@@ -57,7 +52,6 @@ import '../../features/live/presentation/live_list_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/reviews/presentation/course_reviews_screen.dart';
 import '../../features/tutor/presentation/ai_tutor_screen.dart';
-import '../widgets/main_shell.dart';
 import '../widgets/role_scaffold.dart';
 import '../navigation/role_menus.dart';
 
@@ -106,32 +100,6 @@ class AppRouter {
           builder: (context, state) => const ForgotPasswordScreen(),
         ),
 
-        // --- Classic MVP screens (previous learner UI, kept reachable) -----
-        GoRoute(
-            path: '/classic/login',
-            builder: (context, state) => LoginScreen(
-                  authRepository: apiClient == null
-                      ? null
-                      : AuthRepository(apiClient: apiClient),
-                )),
-        GoRoute(
-            path: '/classic/register',
-            builder: (context, state) => RegisterScreen(
-                  authRepository: apiClient == null
-                      ? null
-                      : AuthRepository(apiClient: apiClient),
-                )),
-        GoRoute(
-            path: '/classic/home',
-            builder: (context, state) => const MainShell()),
-        GoRoute(
-            path: '/classic/course/:id',
-            builder: (context, state) =>
-                CourseDetailScreen(courseId: state.pathParameters['id'] ?? '')),
-        GoRoute(
-            path: '/classic/player/:id',
-            builder: (context, state) =>
-                VideoPlayerScreen(lessonId: state.pathParameters['id'] ?? '')),
         // Old links to My Learning open the API-backed Learn tab.
         GoRoute(path: '/my-learning', redirect: (context, state) => '/learn'),
 
@@ -439,8 +407,7 @@ String? _rolePrefixForPath(String path) {
       path.startsWith('/certificates') ||
       path.startsWith('/portfolio') ||
       path.startsWith('/settings') ||
-      path.startsWith('/help') ||
-      path.startsWith('/classic')) {
+      path.startsWith('/help')) {
     return '/home';
   }
   for (final prefix in const [

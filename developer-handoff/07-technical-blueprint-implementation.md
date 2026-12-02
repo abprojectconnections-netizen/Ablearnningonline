@@ -10,8 +10,8 @@ The V1 prototype is a modular Go API (`ab-learning-api`) plus a responsive Flutt
 | --- | --- |
 | Identity | `internal/auth`; login and auth service tests |
 | Course / learning | `internal/courses`, `internal/learning`, `internal/quiz`, `internal/certificate` |
-| AI / career | `internal/future`: AI tutor, assessment, skill result, career path, portfolio, jobs and applications |
-| Organization / admin | `internal/future`: corporate dashboard, employees, learning paths, admin dashboard, users, moderation queue, payment list and audit log |
+| AI / career | `internal/career`, `internal/portfolio`, `internal/jobs` (the AI tutor endpoint is not built yet; the old `internal/future` mock was removed in Dec 2026) |
+| Organization / admin | `internal/corporate`, `internal/admin`, `internal/settings` (system settings and audit log), `internal/payments` |
 | Flutter web | `web/` runner, route-per-screen prototype, responsive Home dashboard, course/quiz/certificate and Sprint 7–10 workspaces |
 
 ## Contract and data assets
