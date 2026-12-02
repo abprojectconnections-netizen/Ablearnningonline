@@ -169,7 +169,7 @@ jobs:
         run: |
           if ! dart format --output=none --set-exit-if-changed .; then
             dart format . > /dev/null
-            git --no-pager diff
+            git --no-pager diff -- '*.dart'
             exit 1
           fi
 

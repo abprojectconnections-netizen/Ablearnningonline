@@ -130,8 +130,8 @@ class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
               Expanded(
                 child: Text(
                   c.displayName,
-                  style: AppTypography.body
-                      .copyWith(fontWeight: FontWeight.w700),
+                  style:
+                      AppTypography.body.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
@@ -145,8 +145,7 @@ class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
               ),
             ],
           ),
-          if (c.headline.isNotEmpty)
-            Text(c.headline, style: _muted),
+          if (c.headline.isNotEmpty) Text(c.headline, style: _muted),
           if (c.summary.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(c.summary, style: AppTypography.caption),
