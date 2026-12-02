@@ -100,34 +100,15 @@ func (p *StripeProvider) CreatePayment(orderCode string, amount float64) (Paymen
 		"line_items[0][price_data][product_data][name]": {"AB LEARNING order " + orderCode},
 		"payment_intent_data[metadata][order_code]":     {orderCode},
 	}
-	req, err := http.NewRequest(http.MethodPost, p.baseURL+"/v1/checkout/sessions", strings.NewReader(form.Encode()))
-	if err != nil {
-		return Payment{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+p.secretKey)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Idempotency-Key", "checkout-"+orderCode)
-	resp, err := p.client.Do(req)
-	if err != nil {
-		return Payment{}, fmt.Errorf("stripe: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode != http.StatusOK {
-		var e struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
-		}
-		_ = json.Unmarshal(body, &e)
-		return Payment{}, fmt.Errorf("stripe: status %d: %s", resp.StatusCode, e.Error.Message)
-	}
 	var s struct {
 		ID       string `json:"id"`
 		URL      string `json:"url"`
 		Livemode bool   `json:"livemode"`
 	}
-	if err := json.Unmarshal(body, &s); err != nil || s.ID == "" || s.URL == "" {
+	if err := p.post("/v1/checkout/sessions", form, "checkout-"+orderCode, &s); err != nil {
+		return Payment{}, err
+	}
+	if s.ID == "" || s.URL == "" {
 		return Payment{}, errors.New("stripe: unexpected checkout session response")
 	}
 	if s.Livemode {
@@ -195,6 +176,7 @@ func (p *StripeProvider) ParseWebhook(h http.Header, body []byte, now time.Time)
 		Data     struct {
 			Object struct {
 				ClientReferenceID string            `json:"client_reference_id"`
+				PaymentIntent     string            `json:"payment_intent"`
 				PaymentStatus     string            `json:"payment_status"`
 				Metadata          map[string]string `json:"metadata"`
 			} `json:"object"`
@@ -228,5 +210,63 @@ func (p *StripeProvider) ParseWebhook(h http.Header, body []byte, now time.Time)
 	if ev.ID == "" || code == "" {
 		return Event{}, fmt.Errorf("%w: webhook missing event id or order code", ErrInvalidRequest)
 	}
-	return Event{ID: ev.ID, Type: typ, OrderCode: code}, nil
+	return Event{ID: ev.ID, Type: typ, OrderCode: code, PaymentID: obj.PaymentIntent}, nil
+}
+
+// Refund returns money for a Stripe payment_intent, in THB. The key makes a
+// retried call return the same refund instead of refunding twice.
+// Stripe answers "pending" for some methods; that is treated as accepted.
+func (p *StripeProvider) Refund(paymentIntent string, amount float64, key string) (string, error) {
+	satang := int64(math.Round(amount * 100))
+	if paymentIntent == "" || satang <= 0 {
+		return "", fmt.Errorf("%w: refund needs a payment id and a positive amount", ErrInvalidRequest)
+	}
+	form := url.Values{
+		"payment_intent":    {paymentIntent},
+		"amount":            {strconv.FormatInt(satang, 10)},
+		"metadata[ref_key]": {key},
+	}
+	var out struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if err := p.post("/v1/refunds", form, key, &out); err != nil {
+		return "", err
+	}
+	switch out.Status {
+	case "succeeded", "pending", "requires_action":
+		return out.ID, nil
+	default:
+		return "", fmt.Errorf("stripe: refund %s is %s", out.ID, out.Status)
+	}
+}
+
+// post sends a form request to Stripe and decodes a 200 answer into out.
+func (p *StripeProvider) post(path string, form url.Values, idemKey string, out any) error {
+	req, err := http.NewRequest(http.MethodPost, p.baseURL+path, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+p.secretKey)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Idempotency-Key", idemKey)
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("stripe: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		var e struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(body, &e)
+		return fmt.Errorf("stripe: status %d: %s", resp.StatusCode, e.Error.Message)
+	}
+	if err := json.Unmarshal(body, out); err != nil {
+		return errors.New("stripe: unexpected response")
+	}
+	return nil
 }

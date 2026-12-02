@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,11 +10,26 @@ import (
 var (
 	ErrValidation = errors.New("validation failed")
 	ErrSelf       = errors.New("you cannot perform this action on your own account")
+	// ErrGateway means the payment provider did not accept the refund.
+	ErrGateway = errors.New("the payment provider refused the refund")
 )
 
-type Service struct{ repo *Repository }
+// RefundGateway moves money back through the payment provider
+// (payments.Service implements it).
+type RefundGateway interface {
+	RefundAtGateway(ctx context.Context, provider, providerPaymentID string, amount float64, key string) (string, error)
+}
 
-func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+type Service struct {
+	repo    *Repository
+	gateway RefundGateway
+}
+
+// NewService needs the gateway so a refund is never only recorded locally
+// while the customer's money stays with the provider.
+func NewService(repo *Repository, gateway RefundGateway) *Service {
+	return &Service{repo: repo, gateway: gateway}
+}
 
 func invalid(msg string) error { return fmt.Errorf("%w: %s", ErrValidation, msg) }
 
@@ -103,5 +119,19 @@ func (s *Service) Refund(paymentID, adminID int64, req RefundRequest) (RefundRes
 	if req.Amount != nil && *req.Amount <= 0 {
 		return RefundResult{}, invalid("amount must be positive")
 	}
-	return s.repo.Refund(paymentID, adminID, req)
+	p, err := s.repo.ReserveRefund(paymentID, adminID, req)
+	if err != nil {
+		return RefundResult{}, err
+	}
+	key := fmt.Sprintf("refund-%d", p.RefundID)
+	ref, gerr := s.gateway.RefundAtGateway(context.Background(), p.Provider, p.ProviderPaymentID, p.Amount, key)
+	res, err := s.repo.FinishRefund(p, adminID, req.Reason, ref, gerr)
+	if err != nil {
+		// The refund row stays 'requested'; the gateway key makes a retry safe.
+		return RefundResult{}, fmt.Errorf("record refund %d (gateway error: %v): %w", p.RefundID, gerr, err)
+	}
+	if gerr != nil {
+		return RefundResult{}, fmt.Errorf("%w: %v", ErrGateway, gerr)
+	}
+	return res, nil
 }

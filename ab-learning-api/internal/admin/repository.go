@@ -269,60 +269,110 @@ func (r *Repository) ListPayments(status string) ([]Payment, error) {
 	return out, rows.Err()
 }
 
-// Refund records a processed refund. Row-locks the payment so concurrent
-// requests cannot refund more than was paid. (Actual gateway money movement
-// is a Phase 4 concern — this records the platform-side state.)
-func (r *Repository) Refund(paymentID, adminID int64, req RefundRequest) (RefundResult, error) {
+// pendingRefund is a refund reserved before the gateway is called.
+type pendingRefund struct {
+	RefundID          int64
+	PaymentID         int64
+	OrderID           int64
+	Provider          string
+	ProviderPaymentID string
+	Amount            float64
+	PaymentAmount     float64
+}
+
+// ReserveRefund row-locks the payment and records a 'requested' refund.
+// In-flight requests count against the remaining amount, so concurrent
+// refunds can never add up to more than was paid.
+func (r *Repository) ReserveRefund(paymentID, adminID int64, req RefundRequest) (pendingRefund, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return pendingRefund{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	p := pendingRefund{PaymentID: paymentID}
+	var status string
+	var providerPaymentID sql.NullString
+	err = tx.QueryRow(`SELECT order_id, amount, status, provider, provider_payment_id FROM payments WHERE id = ? FOR UPDATE`, paymentID).
+		Scan(&p.OrderID, &p.PaymentAmount, &status, &p.Provider, &providerPaymentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return pendingRefund{}, ErrNotFound
+	}
+	if err != nil {
+		return pendingRefund{}, err
+	}
+	if status != "success" {
+		return pendingRefund{}, ErrState
+	}
+	p.ProviderPaymentID = providerPaymentID.String
+	var reserved float64
+	if err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM refunds WHERE payment_id = ? AND status IN ('processed','requested')`, paymentID).Scan(&reserved); err != nil {
+		return pendingRefund{}, err
+	}
+	remaining := p.PaymentAmount - reserved
+	p.Amount = remaining
+	if req.Amount != nil {
+		p.Amount = *req.Amount
+	}
+	if p.Amount <= 0 || p.Amount > remaining+1e-9 {
+		return pendingRefund{}, ErrState
+	}
+	res, err := tx.Exec(`INSERT INTO refunds (payment_id, amount, reason, status, processed_by) VALUES (?,?,?,'requested',?)`,
+		paymentID, p.Amount, req.Reason, adminID)
+	if err != nil {
+		return pendingRefund{}, err
+	}
+	p.RefundID, _ = res.LastInsertId()
+	return p, tx.Commit()
+}
+
+// FinishRefund records the gateway's answer. A refused refund is kept as
+// 'rejected' with the reason, so it is visible and no money is counted.
+func (r *Repository) FinishRefund(p pendingRefund, adminID int64, reason, providerRef string, gatewayErr error) (RefundResult, error) {
 	tx, err := r.db.Begin()
 	if err != nil {
 		return RefundResult{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-
-	var orderID int64
-	var amount float64
-	var status string
-	err = tx.QueryRow(`SELECT order_id, amount, status FROM payments WHERE id = ? FOR UPDATE`, paymentID).Scan(&orderID, &amount, &status)
-	if errors.Is(err, sql.ErrNoRows) {
-		return RefundResult{}, ErrNotFound
-	}
-	if err != nil {
+	if _, err := tx.Exec(`SELECT id FROM payments WHERE id = ? FOR UPDATE`, p.PaymentID); err != nil {
 		return RefundResult{}, err
 	}
-	if status != "success" {
-		return RefundResult{}, ErrState
+	if gatewayErr != nil {
+		msg := gatewayErr.Error()
+		if len(msg) > 500 {
+			msg = msg[:500]
+		}
+		if _, err := tx.Exec(`UPDATE refunds SET status='rejected', failure_reason=? WHERE id = ?`, msg, p.RefundID); err != nil {
+			return RefundResult{}, err
+		}
+		if err := audit(tx, adminID, "payment.refund_failed", "payment", p.PaymentID, map[string]any{
+			"amount": p.Amount, "reason": reason, "provider": p.Provider, "error": msg,
+		}); err != nil {
+			return RefundResult{}, err
+		}
+		return RefundResult{}, tx.Commit()
 	}
-	var already float64
-	if err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM refunds WHERE payment_id = ? AND status='processed'`, paymentID).Scan(&already); err != nil {
+	if _, err := tx.Exec(`UPDATE refunds SET status='processed', provider_ref=? WHERE id = ?`, providerRef, p.RefundID); err != nil {
 		return RefundResult{}, err
 	}
-	remaining := amount - already
-	refund := remaining
-	if req.Amount != nil {
-		refund = *req.Amount
-	}
-	if refund <= 0 || refund > remaining+1e-9 {
-		return RefundResult{}, ErrState
-	}
-	res, err := tx.Exec(`INSERT INTO refunds (payment_id, amount, reason, status, processed_by) VALUES (?,?,?,'processed',?)`,
-		paymentID, refund, req.Reason, adminID)
-	if err != nil {
+	var total float64
+	if err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM refunds WHERE payment_id = ? AND status='processed'`, p.PaymentID).Scan(&total); err != nil {
 		return RefundResult{}, err
 	}
-	rid, _ := res.LastInsertId()
-	total := already + refund
 	orderStatus := "paid"
-	if total >= amount-1e-9 {
+	if total >= p.PaymentAmount-1e-9 {
 		orderStatus = "refunded"
-		if _, err := tx.Exec(`UPDATE orders SET status='refunded' WHERE id = ?`, orderID); err != nil {
+		if _, err := tx.Exec(`UPDATE orders SET status='refunded' WHERE id = ?`, p.OrderID); err != nil {
 			return RefundResult{}, err
 		}
 	}
-	if err := audit(tx, adminID, "payment.refund", "payment", paymentID, map[string]any{"amount": refund, "reason": req.Reason}); err != nil {
+	if err := audit(tx, adminID, "payment.refund", "payment", p.PaymentID, map[string]any{
+		"amount": p.Amount, "reason": reason, "provider": p.Provider, "provider_ref": providerRef,
+	}); err != nil {
 		return RefundResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return RefundResult{}, err
 	}
-	return RefundResult{RefundID: rid, PaymentID: paymentID, Amount: refund, TotalRefunded: total, OrderStatus: orderStatus}, nil
+	return RefundResult{RefundID: p.RefundID, PaymentID: p.PaymentID, Amount: p.Amount, TotalRefunded: total, OrderStatus: orderStatus, ProviderRef: providerRef}, nil
 }

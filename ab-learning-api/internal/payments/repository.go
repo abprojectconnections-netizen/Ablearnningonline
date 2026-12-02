@@ -263,7 +263,9 @@ func (r *SQLRepository) ApplyEvent(ctx context.Context, provider string, ev Even
 	if status == "pending" {
 		if ev.Type == EventSucceeded {
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE payments SET status = 'success', paid_at = NOW() WHERE order_id = ?`, orderID); err != nil {
+				`UPDATE payments SET status = 'success', paid_at = NOW(),
+				        provider_payment_id = COALESCE(NULLIF(?, ''), provider_payment_id)
+				  WHERE order_id = ?`, ev.PaymentID, orderID); err != nil {
 				return false, fmt.Errorf("mark payment: %w", err)
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = 'paid' WHERE id = ?`, orderID); err != nil {

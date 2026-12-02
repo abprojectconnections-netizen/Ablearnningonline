@@ -78,6 +78,7 @@ type RefundResult struct {
 	Amount        float64 `json:"amount"`
 	TotalRefunded float64 `json:"total_refunded"`
 	OrderStatus   string  `json:"order_status"`
+	ProviderRef   string  `json:"provider_ref,omitempty"`
 }
 
 type RejectRequest struct {

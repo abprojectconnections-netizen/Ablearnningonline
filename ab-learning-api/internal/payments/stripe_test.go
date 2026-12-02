@@ -217,3 +217,74 @@ func TestStripeCheckoutAndWebhookThroughService(t *testing.T) {
 		t.Fatalf("after webhook: %+v", got)
 	}
 }
+
+func TestStripeRefund(t *testing.T) {
+	var got url.Values
+	var key string
+	status := "succeeded"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/refunds" {
+			http.NotFound(w, r)
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		got, _ = url.ParseQuery(string(b))
+		key = r.Header.Get("Idempotency-Key")
+		_, _ = w.Write([]byte(`{"id":"re_test_1","status":"` + status + `"}`))
+	}))
+	defer srv.Close()
+	p := stripeFor(t, srv.URL)
+
+	ref, err := p.Refund("pi_test_1", 250.25, "refund-7")
+	if err != nil || ref != "re_test_1" {
+		t.Fatalf("refund: %q %v", ref, err)
+	}
+	if got.Get("payment_intent") != "pi_test_1" || got.Get("amount") != "25025" || key != "refund-7" {
+		t.Fatalf("request: %v key %q", got, key)
+	}
+	status = "failed"
+	if _, err := p.Refund("pi_test_1", 10, "refund-8"); err == nil {
+		t.Fatal("a failed Stripe refund must be an error")
+	}
+	if _, err := p.Refund("", 10, "refund-9"); !errors.Is(err, ErrInvalidRequest) {
+		t.Fatalf("missing payment id: %v", err)
+	}
+}
+
+func TestRefundAtGatewayRouting(t *testing.T) {
+	ctx := context.Background()
+	sandbox := NewService(newFakeRepo(), NewSandboxProvider("secret"))
+	if ref, err := sandbox.RefundAtGateway(ctx, "sandbox", "", 100, "refund-1"); err != nil || ref != "sbx_rf_refund-1" {
+		t.Fatalf("sandbox refund: %q %v", ref, err)
+	}
+	// A Stripe payment cannot be refunded by a server running the sandbox.
+	if _, err := sandbox.RefundAtGateway(ctx, "stripe", "pi_1", 100, "refund-2"); !errors.Is(err, ErrGatewayUnavailable) {
+		t.Fatalf("stripe on a sandbox server: %v", err)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"re_test_2","status":"pending"}`))
+	}))
+	defer srv.Close()
+	stripe := NewService(newFakeRepo(), stripeFor(t, srv.URL))
+	if ref, err := stripe.RefundAtGateway(ctx, "stripe", "pi_2", 100, "refund-3"); err != nil || ref != "re_test_2" {
+		t.Fatalf("stripe refund: %q %v", ref, err)
+	}
+	if ref, err := stripe.RefundAtGateway(ctx, "sandbox", "", 100, "refund-4"); err != nil || ref == "" {
+		t.Fatalf("old sandbox payment on a Stripe server: %q %v", ref, err)
+	}
+}
+
+func TestStripeWebhookKeepsPaymentIntent(t *testing.T) {
+	p := stripeFor(t, "http://unused")
+	now := time.Unix(1_800_000_000, 0)
+	b, _ := json.Marshal(map[string]any{"id": "evt_pi", "type": "checkout.session.completed", "data": map[string]any{
+		"object": map[string]any{"payment_status": "paid", "payment_intent": "pi_test_7", "client_reference_id": "AB-7"},
+	}})
+	h := http.Header{}
+	h.Set(StripeSignatureHeader, p.Sign(b, now))
+	ev, err := p.ParseWebhook(h, b, now)
+	if err != nil || ev.PaymentID != "pi_test_7" || ev.OrderCode != "AB-7" {
+		t.Fatalf("event = %+v, %v", ev, err)
+	}
+}

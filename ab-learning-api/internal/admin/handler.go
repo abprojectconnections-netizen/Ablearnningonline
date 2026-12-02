@@ -41,6 +41,8 @@ func fail(w http.ResponseWriter, err error) {
 		httpx.Error(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrSelf):
 		httpx.Error(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, ErrGateway):
+		httpx.Error(w, http.StatusBadGateway, err.Error())
 	default:
 		httpx.Error(w, http.StatusInternalServerError, "internal error")
 	}

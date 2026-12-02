@@ -148,6 +148,29 @@ func (s *Service) Checkout(ctx context.Context, userID int64, idemKey string, re
 	return o, err
 }
 
+// ErrGatewayUnavailable means the payment was made through a gateway this
+// server is not configured for, so it cannot be refunded from here.
+var ErrGatewayUnavailable = errors.New("payment gateway not configured on this server")
+
+// Refunder is implemented by gateways that can return money.
+type Refunder interface {
+	Refund(providerPaymentID string, amount float64, key string) (refundRef string, err error)
+}
+
+// RefundAtGateway returns money for a payment made through provider.
+// Sandbox payments moved no money, so they are refunded locally. The key
+// must be stable per refund so a retry cannot refund twice.
+func (s *Service) RefundAtGateway(_ context.Context, provider, providerPaymentID string, amount float64, key string) (string, error) {
+	if provider == "sandbox" {
+		return "sbx_rf_" + key, nil
+	}
+	r, ok := s.provider.(Refunder)
+	if !ok || provider != s.provider.Name() {
+		return "", fmt.Errorf("%w: %s", ErrGatewayUnavailable, provider)
+	}
+	return r.Refund(providerPaymentID, amount, key)
+}
+
 // ProviderName is the active gateway adapter, e.g. "sandbox" or "stripe".
 func (s *Service) ProviderName() string { return s.provider.Name() }
 

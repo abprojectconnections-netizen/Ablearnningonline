@@ -15,6 +15,9 @@ type Event struct {
 	ID        string // unique per provider; used for idempotency
 	Type      string // EventSucceeded | EventFailed
 	OrderCode string
+	// PaymentID is the gateway's charge id (Stripe payment_intent), kept so
+	// the payment can be refunded later. Empty for the sandbox.
+	PaymentID string
 }
 
 const (

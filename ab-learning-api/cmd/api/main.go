@@ -108,11 +108,12 @@ func main() {
 	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
 	settingsSvc := settings.NewService(settings.NewRepository(db))
 	settings.NewHandler(settingsSvc).RegisterRoutes(mux, protected)
-	payments.NewHandler(payments.NewService(payments.NewRepository(db), paymentProvider(cfg))).RegisterRoutes(mux, protected)
+	paymentsSvc := payments.NewService(payments.NewRepository(db), paymentProvider(cfg))
+	payments.NewHandler(paymentsSvc).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
 		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20, Limit: settingsSvc.UploadLimit,
 	})
-	admin.Register(mux, guard, admin.NewService(admin.NewRepository(db)))
+	admin.Register(mux, guard, admin.NewService(admin.NewRepository(db), paymentsSvc))
 	corporate.Register(mux, guard, corporate.NewService(corporate.NewRepository(db)))
 	employer.Register(mux, guard, db)
 
