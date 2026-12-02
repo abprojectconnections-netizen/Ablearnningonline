@@ -1,7 +1,8 @@
 // Package payments implements checkout, payment tracking and webhook
 // handling. It is gateway-agnostic: a Provider creates payments and verifies
-// webhooks, and only SandboxProvider exists today. Live mode is deliberately
-// not implemented — it needs explicit written approval first.
+// webhooks. SandboxProvider (no network) and StripeProvider (Stripe test
+// mode only) exist. Live mode is deliberately not implemented — it needs
+// explicit written approval first.
 package payments
 
 import (
@@ -21,12 +22,18 @@ const (
 	EventFailed    = "payment.failed"
 )
 
+// Payment is what a provider returns for a new order: its own reference and,
+// for hosted checkouts, the page the buyer must be sent to.
+type Payment struct {
+	Ref string
+	URL string
+}
+
 // Provider is what a payment gateway adapter must offer.
 type Provider interface {
 	Name() string
-	// CreatePayment registers a payment for an order and returns the
-	// provider's reference for it.
-	CreatePayment(orderCode string, amount float64) (ref string, err error)
+	// CreatePayment registers a payment for an order (amount > 0, in THB).
+	CreatePayment(orderCode string, amount float64) (Payment, error)
 	// ParseWebhook authenticates the request (signature, freshness) and
 	// returns the event, or an error if it must be rejected.
 	ParseWebhook(h http.Header, body []byte, now time.Time) (Event, error)

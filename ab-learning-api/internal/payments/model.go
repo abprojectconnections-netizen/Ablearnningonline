@@ -26,6 +26,9 @@ type Order struct {
 	PaymentStatus string      `json:"payment_status"`
 	Items         []OrderItem `json:"items"`
 	CreatedAt     time.Time   `json:"created_at"`
+	// PaymentURL is the hosted payment page (Stripe Checkout in test mode).
+	// It is only returned by the checkout call that created the order.
+	PaymentURL string `json:"payment_url,omitempty"`
 	// Sandbox lets a client finish the flow without a real gateway.
 	Sandbox *SandboxInfo `json:"sandbox,omitempty"`
 }

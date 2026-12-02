@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_dependencies.dart';
 import '../../../core/format/baht.dart';
+import '../../../core/navigation/open_payment_page.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
@@ -153,7 +154,24 @@ class _PaymentScreenState extends State<PaymentScreen> {
       }
       return;
     }
+    if (order.awaitsPaymentPage) {
+      await _goToPaymentPage(order.paymentUrl!);
+      return;
+    }
     await _showSuccess(api.title, order.code);
+  }
+
+  /// Stripe test mode: the buyer pays on Stripe's page and comes back to
+  /// the app; the course unlocks when the server receives the webhook.
+  Future<void> _goToPaymentPage(String url) async {
+    final opened = await openPaymentPage(url);
+    if (!mounted) return;
+    final message = opened
+        ? 'กำลังไปหน้าชำระเงิน Stripe (โหมดทดสอบ)'
+        : 'เปิดหน้าชำระเงินบนอุปกรณ์นี้ไม่ได้ กรุณาชำระผ่านเว็บ';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   Future<void> _pay(Course course) async {

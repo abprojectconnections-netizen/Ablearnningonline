@@ -170,6 +170,25 @@ void main() {
       expect(t.adapter.requests, hasLength(1));
     });
 
+    test('a Stripe order returns its payment page, no sandbox call', () async {
+      final t = _setup(
+        (_) => _json(
+          '{"order_code":"ORD-3","status":"pending","grand_total":1000,'
+          '"payment_url":"https://checkout.stripe.com/c/pay/cs_test_1"}',
+          201,
+        ),
+      );
+      final r = await t.repo.payForCourse(
+        7,
+        method: 'card',
+        idempotencyKey: 'key-stripe-01',
+      );
+      expect(r.order!.isPaid, isFalse);
+      expect(r.order!.awaitsPaymentPage, isTrue);
+      expect(r.order!.paymentUrl, startsWith('https://checkout.stripe.com/'));
+      expect(t.adapter.requests, hasLength(1));
+    });
+
     test('maps HTTP errors to a failure', () async {
       Future<CheckoutFailure?> failure(int status) async {
         final t = _setup((_) => _json('{"message":"x"}', status));
@@ -247,6 +266,30 @@ void main() {
           find.text('ชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
       expect(find.text('ชำระเงินสำเร็จ'), findsNothing);
       expect(find.text('CURRICULUM'), findsNothing);
+    });
+
+    testWidgets('a Stripe order explains where to pay', (tester) async {
+      orders.result = const CheckoutResult.success(
+        PaidOrder(
+          code: 'ORD-S',
+          status: 'pending',
+          paymentUrl: 'https://checkout.stripe.com/c/pay/cs_test_1',
+        ),
+      );
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('ชำระเงิน ฿1,000'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Tests run on the VM, where the page cannot be opened from the app.
+      expect(
+        find.text('เปิดหน้าชำระเงินบนอุปกรณ์นี้ไม่ได้ กรุณาชำระผ่านเว็บ'),
+        findsOneWidget,
+      );
+      expect(find.text('ชำระเงินสำเร็จ'), findsNothing);
     });
 
     testWidgets('owning the course already goes straight to it',

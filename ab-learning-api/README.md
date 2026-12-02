@@ -27,6 +27,28 @@ on first startup. Seed accounts use `password123`:
 These accounts and credentials are for local development only. Change or
 remove them before deploying a shared or production environment.
 
+## Payments (test mode only)
+
+The default gateway is the built-in sandbox: no network calls, and the app
+completes the payment itself. To try Stripe Checkout **in test mode**:
+
+1. In the Stripe dashboard (test mode), copy a secret key `sk_test_...`.
+2. Forward webhooks to the API with the Stripe CLI and copy the `whsec_...`
+   it prints:
+   ```bash
+   stripe listen --forward-to localhost:8080/api/v1/payments/webhook/stripe \
+     --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired
+   ```
+3. Start the API with `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY` and
+   `STRIPE_WEBHOOK_SECRET` set (see `.env.example`). Keep them out of Git.
+4. In the web app, buy a course: you are sent to Stripe's page. Pay with the
+   test card `4242 4242 4242 4242` (any future date, any CVC). Stripe sends
+   you back to the Learn tab, and the course unlocks when the webhook arrives.
+
+Safety: any key that is not `sk_test_`/`rk_test_` stops the API at startup,
+live-mode sessions and events are refused, and `PAYMENT_MODE` must stay
+`sandbox`. Live payments need explicit written approval first.
+
 ## Connect Flutter
 
 By default, Flutter uses the real API at `http://localhost:8080/api/v1`.

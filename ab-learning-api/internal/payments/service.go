@@ -112,14 +112,18 @@ func (s *Service) Checkout(ctx context.Context, userID int64, idemKey string, re
 	if err != nil {
 		return nil, err
 	}
-	ref, err := s.provider.CreatePayment(orderCode, grand)
-	if err != nil {
-		return nil, fmt.Errorf("create payment: %w", err)
+	// A free order never reaches the gateway (Stripe rejects zero amounts).
+	pay := Payment{Ref: "free-" + orderCode}
+	if grand > 0 {
+		pay, err = s.provider.CreatePayment(orderCode, grand)
+		if err != nil {
+			return nil, fmt.Errorf("create payment: %w", err)
+		}
 	}
 	err = s.repo.CreateOrder(ctx, NewOrder{
 		UserID: userID, Code: orderCode, IdempotencyKey: idemKey, CouponID: couponID,
 		Subtotal: subtotal, Discount: discount, Grand: grand, Method: req.Method,
-		Provider: s.provider.Name(), ProviderRef: ref, Items: lines,
+		Provider: s.provider.Name(), ProviderRef: pay.Ref, Items: lines,
 	})
 	if errors.Is(err, ErrDuplicateOrder) {
 		// Lost a race with a concurrent identical request.
@@ -137,8 +141,15 @@ func (s *Service) Checkout(ctx context.Context, userID int64, idemKey string, re
 			return nil, err
 		}
 	}
-	return s.repo.GetOrder(ctx, userID, orderCode)
+	o, err := s.repo.GetOrder(ctx, userID, orderCode)
+	if err == nil && o.Status == "pending" {
+		o.PaymentURL = pay.URL
+	}
+	return o, err
 }
+
+// ProviderName is the active gateway adapter, e.g. "sandbox" or "stripe".
+func (s *Service) ProviderName() string { return s.provider.Name() }
 
 func (s *Service) GetOrder(ctx context.Context, userID int64, code string) (*Order, error) {
 	return s.repo.GetOrder(ctx, userID, code)
@@ -152,6 +163,9 @@ func (s *Service) ListOrders(ctx context.Context, userID int64) ([]Order, error)
 // to call repeatedly with the same event.
 func (s *Service) HandleWebhook(ctx context.Context, h http.Header, body []byte) (applied bool, err error) {
 	ev, err := s.provider.ParseWebhook(h, body, s.now())
+	if errors.Is(err, ErrIgnoredEvent) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

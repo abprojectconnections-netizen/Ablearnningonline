@@ -16,19 +16,33 @@ enum CheckoutFailure {
 }
 
 class PaidOrder {
-  const PaidOrder({required this.code, required this.status, this.total = 0});
+  const PaidOrder({
+    required this.code,
+    required this.status,
+    this.total = 0,
+    this.paymentUrl,
+  });
 
   factory PaidOrder.fromJson(Map<String, dynamic> json) => PaidOrder(
         code: json['order_code'] as String? ?? '',
         status: json['status'] as String? ?? '',
         total: (json['grand_total'] as num?)?.toDouble() ?? 0,
+        paymentUrl: json['payment_url'] as String?,
       );
 
   final String code;
   final String status;
   final double total;
 
+  /// Hosted payment page (Stripe Checkout, test mode) still to be visited.
+  final String? paymentUrl;
+
   bool get isPaid => status == 'paid';
+
+  /// The buyer must finish paying on [paymentUrl]; the server marks the
+  /// order paid when the gateway's webhook arrives.
+  bool get awaitsPaymentPage =>
+      status == 'pending' && (paymentUrl?.isNotEmpty ?? false);
 }
 
 /// Exactly one of [order] and [failure] is set.
@@ -46,7 +60,9 @@ abstract class OrdersRepository {
   bool get bundledOnly;
 
   /// Creates the order and, while the gateway is the sandbox, completes the
-  /// simulated payment. [idempotencyKey] makes a retry reuse the same order.
+  /// simulated payment. With Stripe the order comes back pending with a
+  /// payment page ([PaidOrder.awaitsPaymentPage]). [idempotencyKey] makes a
+  /// retry reuse the same order.
   Future<CheckoutResult> payForCourse(
     int courseId, {
     required String method,
@@ -78,6 +94,7 @@ class ApiOrdersRepository implements OrdersRepository {
         options: Options(headers: {'Idempotency-Key': idempotencyKey}),
       );
       var order = PaidOrder.fromJson(created.data ?? const {});
+      if (order.awaitsPaymentPage) return CheckoutResult.success(order);
       if (order.status == 'pending') {
         // Sandbox gateway: simulate the customer paying. A real gateway
         // replaces this with a redirect and waits for the webhook.

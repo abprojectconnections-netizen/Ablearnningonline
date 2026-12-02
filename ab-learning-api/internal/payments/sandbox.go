@@ -35,8 +35,8 @@ func NewSandboxProvider(secret string) *SandboxProvider {
 
 func (p *SandboxProvider) Name() string { return "sandbox" }
 
-func (p *SandboxProvider) CreatePayment(orderCode string, _ float64) (string, error) {
-	return "sbx_" + orderCode, nil
+func (p *SandboxProvider) CreatePayment(orderCode string, _ float64) (Payment, error) {
+	return Payment{Ref: "sbx_" + orderCode}, nil
 }
 
 // Sign produces the header value for body at time ts.

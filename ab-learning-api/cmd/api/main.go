@@ -108,7 +108,7 @@ func main() {
 	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
 	settingsSvc := settings.NewService(settings.NewRepository(db))
 	settings.NewHandler(settingsSvc).RegisterRoutes(mux, protected)
-	payments.NewHandler(payments.NewService(payments.NewRepository(db), payments.NewSandboxProvider(cfg.PaymentWebhookSecret))).RegisterRoutes(mux, protected)
+	payments.NewHandler(payments.NewService(payments.NewRepository(db), paymentProvider(cfg))).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
 		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20, Limit: settingsSvc.UploadLimit,
 	})
@@ -143,4 +143,22 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(ctx)
+}
+
+// paymentProvider picks the gateway adapter. Both are test-only: the
+// sandbox makes no network calls and Stripe is refused unless its key is a
+// test-mode key (checked in config.Validate and again here).
+func paymentProvider(cfg config.Config) payments.Provider {
+	if cfg.PaymentProvider != "stripe" {
+		return payments.NewSandboxProvider(cfg.PaymentWebhookSecret)
+	}
+	p, err := payments.NewStripeProvider(payments.StripeConfig{
+		SecretKey: cfg.StripeSecretKey, WebhookSecret: cfg.StripeWebhookSecret,
+		SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL,
+	})
+	if err != nil {
+		log.Fatalf("payments: %v", err)
+	}
+	log.Println("payments: Stripe TEST MODE")
+	return p
 }

@@ -41,3 +41,27 @@ func TestValidateRequiresProductionSecretsAndOrigins(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateStripeTestModeOnly(t *testing.T) {
+	base := Config{
+		Env: "dev", MaxVideoMB: 500, RateLimitRequests: 1, RateLimitWindowSec: 1,
+		PaymentMode: "sandbox", PaymentProvider: "stripe",
+		StripeSecretKey: "sk_test_123", StripeWebhookSecret: "whsec_123",
+	}
+	if err := base.Validate(); err != nil {
+		t.Fatalf("stripe test key rejected: %v", err)
+	}
+	for name, update := range map[string]func(*Config){
+		"live secret key":     func(c *Config) { c.StripeSecretKey = "sk_live_123" },
+		"live restricted key": func(c *Config) { c.StripeSecretKey = "rk_live_123" },
+		"missing key":         func(c *Config) { c.StripeSecretKey = "" },
+		"bad webhook secret":  func(c *Config) { c.StripeWebhookSecret = "secret" },
+		"unknown provider":    func(c *Config) { c.PaymentProvider = "paypal" },
+	} {
+		c := base
+		update(&c)
+		if c.Validate() == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}

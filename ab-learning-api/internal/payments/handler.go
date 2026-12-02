@@ -19,7 +19,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, protected func(http.Handler
 	mux.Handle("POST /api/v1/payments/sandbox/{code}/complete", protected(http.HandlerFunc(h.sandboxComplete)))
 	// Called by the gateway, not by a logged-in user: authenticated by the
 	// signature, never by a bearer token.
-	mux.HandleFunc("POST /api/v1/payments/webhook/sandbox", h.webhook)
+	mux.HandleFunc("POST /api/v1/payments/webhook/"+h.svc.ProviderName(), h.webhook)
 }
 
 func (h *Handler) checkout(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +38,7 @@ func (h *Handler) checkout(w http.ResponseWriter, r *http.Request) {
 		platform.WriteError(w, mapError(err))
 		return
 	}
-	if o.Status == "pending" {
+	if o.Status == "pending" && h.svc.ProviderName() == "sandbox" {
 		o.Sandbox = &SandboxInfo{CompleteURL: "/api/v1/payments/sandbox/" + o.Code + "/complete"}
 	}
 	platform.WriteJSON(w, http.StatusCreated, o)
