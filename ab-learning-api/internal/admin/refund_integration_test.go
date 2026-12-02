@@ -66,7 +66,7 @@ func TestAdminRefundAgainstMySQL(t *testing.T) {
 	}
 	learner, _ := res.LastInsertId()
 	pay := payments.NewService(payments.NewRepository(db), payments.NewSandboxProvider("refund-test-secret"))
-	order, err := pay.Checkout(ctx, learner, fmt.Sprintf("rf-%d", learner), payments.CheckoutRequest{CourseIDs: []int64{courseID}, Method: "card"})
+	order, err := pay.Checkout(ctx, learner, fmt.Sprintf("refund-test-%d", learner), payments.CheckoutRequest{CourseIDs: []int64{courseID}, Method: "card"})
 	if err != nil {
 		t.Fatal(err)
 	}
