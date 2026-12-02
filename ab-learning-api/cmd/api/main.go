@@ -106,10 +106,11 @@ func main() {
 	portfolio.NewHandler(portfolio.NewService(portfolio.NewRepository(db))).RegisterRoutes(mux, protected)
 	jobs.NewHandler(jobs.NewService(jobs.NewRepository(db))).RegisterRoutes(mux, protected)
 	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
-	settings.NewHandler(settings.NewService(settings.NewRepository(db))).RegisterRoutes(mux, protected)
+	settingsSvc := settings.NewService(settings.NewRepository(db))
+	settings.NewHandler(settingsSvc).RegisterRoutes(mux, protected)
 	payments.NewHandler(payments.NewService(payments.NewRepository(db), payments.NewSandboxProvider(cfg.PaymentWebhookSecret))).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
-		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20,
+		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20, Limit: settingsSvc.UploadLimit,
 	})
 	admin.Register(mux, guard, admin.NewService(admin.NewRepository(db)))
 	corporate.Register(mux, guard, corporate.NewService(corporate.NewRepository(db)))
@@ -121,8 +122,9 @@ func main() {
 		http.FileServer(instructor.NoListFS{FS: http.Dir(cfg.UploadDir)})))
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           middleware.Common(cfg.CORSAllowOrigin, platform.RateLimit(cfg.RateLimitRequests, time.Duration(cfg.RateLimitWindowSec)*time.Second)(mux)),
+		Addr: ":" + cfg.Port,
+		Handler: middleware.Common(cfg.CORSAllowOrigin, platform.RateLimit(cfg.RateLimitRequests, time.Duration(cfg.RateLimitWindowSec)*time.Second)(
+			settings.Gate(settingsSvc, accessTokenVerifier{secret: cfg.JWTSecret})(mux))),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0, // large video uploads
 		IdleTimeout:       60 * time.Second,

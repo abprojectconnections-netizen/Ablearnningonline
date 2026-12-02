@@ -3,8 +3,11 @@ package settings
 import (
 	"context"
 	"fmt"
+	"log"
 	"reflect"
 	"strings"
+	"sync"
+	"time"
 )
 
 const (
@@ -12,9 +15,83 @@ const (
 	MaxAuditLimit     = 200
 )
 
-type Service struct{ store Store }
+// CacheTTL is how long enforcement reads (maintenance mode, registration,
+// upload limit) reuse the last loaded values. A change made through Update
+// clears the cache at once on this instance.
+const CacheTTL = 10 * time.Second
 
-func NewService(store Store) *Service { return &Service{store: store} }
+type Service struct {
+	store Store
+	now   func() time.Time
+
+	mu       sync.Mutex
+	cached   map[string]any
+	cachedAt time.Time
+}
+
+func NewService(store Store) *Service { return &Service{store: store, now: time.Now} }
+
+// Values returns every setting's effective value, cached for CacheTTL.
+// If the database cannot be read and nothing is cached, the defaults are
+// used so the platform stays open (maintenance off, registration on).
+func (s *Service) Values(ctx context.Context) map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cached != nil && s.now().Sub(s.cachedAt) < CacheTTL {
+		return s.cached
+	}
+	items, err := s.List(ctx)
+	if err != nil {
+		log.Printf("settings: load failed: %v", err)
+		if s.cached != nil {
+			return s.cached
+		}
+		items = nil
+		for _, d := range Definitions {
+			items = append(items, Setting{Key: d.Key, Value: d.Default})
+		}
+	}
+	out := make(map[string]any, len(items))
+	for _, it := range items {
+		out[it.Key] = it.Value
+	}
+	s.cached, s.cachedAt = out, s.now()
+	return out
+}
+
+func (s *Service) invalidate() {
+	s.mu.Lock()
+	s.cached = nil
+	s.mu.Unlock()
+}
+
+// Bool reads a boolean setting; unknown or mistyped values read as false.
+func (s *Service) Bool(ctx context.Context, key string) bool {
+	b, _ := s.Values(ctx)[key].(bool)
+	return b
+}
+
+// Int reads a whole-number setting; unknown or mistyped values read as 0.
+func (s *Service) Int(ctx context.Context, key string) int {
+	switch v := s.Values(ctx)[key].(type) {
+	case int:
+		return v
+	case float64:
+		return int(v)
+	}
+	return 0
+}
+
+// Public is the subset any visitor may read, e.g. so the app can hide
+// sign-up or show a maintenance notice.
+func (s *Service) Public(ctx context.Context) map[string]any {
+	v := s.Values(ctx)
+	out := map[string]any{}
+	for _, k := range []string{"platform_name", "support_email", "default_language", "allow_registration", "maintenance_mode"} {
+		out[k] = v[k]
+	}
+	return out
+}
 
 // List returns every known setting, with its default when none is stored.
 func (s *Service) List(ctx context.Context) ([]Setting, error) {
@@ -70,6 +147,7 @@ func (s *Service) Update(ctx context.Context, actorID int64, in map[string]any) 
 		if err := s.store.Save(ctx, actorID, values, changes); err != nil {
 			return nil, err
 		}
+		s.invalidate()
 	}
 	return s.List(ctx)
 }

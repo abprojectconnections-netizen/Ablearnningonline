@@ -17,6 +17,11 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, protected func(http.Handler
 	mux.Handle("GET /api/v1/admin/settings", admin(h.list))
 	mux.Handle("PUT /api/v1/admin/settings", admin(h.update))
 	mux.Handle("GET /api/v1/admin/audit-logs", admin(h.audit))
+	mux.HandleFunc("GET /api/v1/settings/public", h.public)
+}
+
+func (h *Handler) public(w http.ResponseWriter, r *http.Request) {
+	platform.WriteJSON(w, http.StatusOK, h.svc.Public(r.Context()))
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {

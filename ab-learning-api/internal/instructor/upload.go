@@ -20,6 +20,9 @@ type Uploader struct {
 	Dir      string
 	MaxVideo int64 // bytes
 	MaxImage int64 // bytes
+	// Limit, when set, returns the admin upload limit in bytes for this
+	// request (0 = none). It can only lower MaxVideo/MaxImage, not raise them.
+	Limit func(r *http.Request) int64
 }
 
 type mediaKind struct {
@@ -39,6 +42,11 @@ var errBadType = errors.New("unsupported file type")
 
 func (u Uploader) Save(w http.ResponseWriter, r *http.Request, which string) (UploadResult, int, error) {
 	k := u.kind(which)
+	if u.Limit != nil {
+		if l := u.Limit(r); l > 0 && l < k.max {
+			k.max = l
+		}
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, k.max+(1<<20))
 	mr, err := r.MultipartReader()
 	if err != nil {
