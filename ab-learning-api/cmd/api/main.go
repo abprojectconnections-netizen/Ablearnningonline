@@ -35,6 +35,7 @@ import (
 	"github.com/ablearning/api/internal/reviews"
 	"github.com/ablearning/api/internal/security"
 	"github.com/ablearning/api/internal/settings"
+	"github.com/ablearning/api/internal/talent"
 	"github.com/ablearning/api/internal/wallet"
 )
 
@@ -106,6 +107,7 @@ func main() {
 	portfolio.NewHandler(portfolio.NewService(portfolio.NewRepository(db))).RegisterRoutes(mux, protected)
 	jobs.NewHandler(jobs.NewService(jobs.NewRepository(db))).RegisterRoutes(mux, protected)
 	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
+	talent.NewHandler(talent.NewService(talent.NewRepository(db))).RegisterRoutes(mux, protected)
 	settingsSvc := settings.NewService(settings.NewRepository(db))
 	settings.NewHandler(settingsSvc).RegisterRoutes(mux, protected)
 	paymentsSvc := payments.NewService(payments.NewRepository(db), paymentProvider(cfg))

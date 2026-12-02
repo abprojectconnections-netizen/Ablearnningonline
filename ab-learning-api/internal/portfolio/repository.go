@@ -26,8 +26,8 @@ func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 func (r *Repository) Get(ctx context.Context, userID int64) (Portfolio, error) {
 	p := Portfolio{Projects: []Project{}}
 	var id int64
-	err := r.db.QueryRowContext(ctx, `SELECT id, COALESCE(headline, ''), COALESCE(summary, '')
-		FROM portfolios WHERE user_id = ?`, userID).Scan(&id, &p.Headline, &p.Summary)
+	err := r.db.QueryRowContext(ctx, `SELECT id, COALESCE(headline, ''), COALESCE(summary, ''), open_to_work
+		FROM portfolios WHERE user_id = ?`, userID).Scan(&id, &p.Headline, &p.Summary, &p.OpenToWork)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, nil // no portfolio yet means an empty one
 	}
@@ -66,9 +66,15 @@ func (r *Repository) ensure(ctx context.Context, userID int64) (int64, error) {
 }
 
 func (r *Repository) SaveProfile(ctx context.Context, userID int64, in ProfileInput) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO portfolios (user_id, headline, summary) VALUES (?, ?, ?)
-		ON DUPLICATE KEY UPDATE headline = VALUES(headline), summary = VALUES(summary)`,
-		userID, in.Headline, in.Summary)
+	var open sql.NullBool
+	if in.OpenToWork != nil {
+		open = sql.NullBool{Bool: *in.OpenToWork, Valid: true}
+	}
+	_, err := r.db.ExecContext(ctx, `INSERT INTO portfolios (user_id, headline, summary, open_to_work)
+		VALUES (?, ?, ?, COALESCE(?, FALSE))
+		ON DUPLICATE KEY UPDATE headline = VALUES(headline), summary = VALUES(summary),
+		  open_to_work = COALESCE(?, open_to_work)`,
+		userID, in.Headline, in.Summary, open, open)
 	return err
 }
 

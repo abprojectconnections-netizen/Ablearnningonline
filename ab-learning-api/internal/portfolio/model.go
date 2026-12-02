@@ -33,14 +33,18 @@ type Project struct {
 }
 
 type Portfolio struct {
-	Headline string    `json:"headline"`
-	Summary  string    `json:"summary"`
-	Projects []Project `json:"projects"`
+	Headline string `json:"headline"`
+	Summary  string `json:"summary"`
+	// OpenToWork lets employers find this portfolio in talent search.
+	OpenToWork bool      `json:"open_to_work"`
+	Projects   []Project `json:"projects"`
 }
 
 type ProfileInput struct {
 	Headline string `json:"headline"`
 	Summary  string `json:"summary"`
+	// OpenToWork: nil keeps the current choice.
+	OpenToWork *bool `json:"open_to_work"`
 }
 
 type ProjectInput struct {
