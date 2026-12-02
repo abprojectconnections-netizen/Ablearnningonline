@@ -132,9 +132,8 @@ class AppRouter {
             path: '/classic/player/:id',
             builder: (context, state) =>
                 VideoPlayerScreen(lessonId: state.pathParameters['id'] ?? '')),
-        GoRoute(
-            path: '/my-learning',
-            builder: (context, state) => const MainShell(initialIndex: 2)),
+        // Old links to My Learning open the API-backed Learn tab.
+        GoRoute(path: '/my-learning', redirect: (context, state) => '/learn'),
 
         // --- Learner (hi-fi screens) ----------------------------------------
         // The five learner tabs live in one indexed stack, so switching tabs

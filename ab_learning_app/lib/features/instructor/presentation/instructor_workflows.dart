@@ -183,31 +183,118 @@ class _InstructorCreateCourseScreenState
       );
 }
 
-class InstructorAnalyticsScreen extends StatelessWidget {
+/// Per-course numbers for the signed-in instructor, from
+/// `GET /instructor/courses`, most-enrolled first.
+class InstructorAnalyticsScreen extends ConsumerStatefulWidget {
   const InstructorAnalyticsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Course Analytics')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          for (final course in MockRepository.courses.take(4))
-            Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: AppColors.cardBorder)),
-                child: ListTile(
-                    leading: const Icon(Icons.insights_outlined,
-                        color: AppColors.primary),
-                    title: Text(course.title),
-                    subtitle: Text(
-                        '${course.students} ผู้เรียน · คะแนน ${course.rating.toStringAsFixed(1)}'),
-                    trailing: Text(course.progress > 0
-                        ? '${(course.progress * 100).round()}%'
-                        : 'ขาย ${course.priceLabel}')))
-        ]),
+  ConsumerState<InstructorAnalyticsScreen> createState() =>
+      _InstructorAnalyticsScreenState();
+}
+
+class _InstructorAnalyticsScreenState
+    extends ConsumerState<InstructorAnalyticsScreen> {
+  List<Map<String, dynamic>>? _courses;
+  bool _failed = false;
+
+  static const _statusLabels = <String, String>{
+    'published': 'เผยแพร่แล้ว',
+    'draft': 'ฉบับร่าง',
+    'pending_review': 'รอตรวจ',
+    'rejected': 'ไม่ผ่าน',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _failed = false);
+    try {
+      final rows = await ref.read(apiClientProvider).getInstructorCourses();
+      final courses = rows.whereType<Map<String, dynamic>>().toList();
+      courses.sort(_mostStudentsFirst);
+      if (mounted) setState(() => _courses = courses);
+    } on Object catch (e) {
+      debugPrint('instructor analytics failed to load: $e');
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  static num _num(Object? v) => v is num ? v : 0;
+
+  static int _mostStudentsFirst(Map a, Map b) {
+    return _num(b['student_count']).compareTo(_num(a['student_count']));
+  }
+
+  Widget _tile(Map<String, dynamic> c) {
+    final students = _num(c['student_count']).toInt();
+    final rating = _num(c['rating_avg']).toDouble();
+    final lessons = _num(c['lesson_count']).toInt();
+    final status = '${c['status'] ?? ''}';
+    final ratingText =
+        rating > 0 ? 'คะแนน ${rating.toStringAsFixed(1)}' : 'ยังไม่มีคะแนน';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading:
+              const Icon(Icons.insights_outlined, color: AppColors.primary),
+          title: Text('${c['title'] ?? ''}'),
+          subtitle: Text('$students ผู้เรียน · $ratingText · $lessons บทเรียน'),
+          trailing: Text(_statusLabels[status] ?? status),
+          onTap: () => context.push('/instructor/course-builder/${c['id']}'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final courses = _courses;
+    final Widget body;
+    if (courses == null && _failed) {
+      body = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('โหลดข้อมูลคอร์สไม่สำเร็จ'),
+            TextButton(onPressed: _load, child: const Text('ลองใหม่')),
+          ],
+        ),
       );
+    } else if (courses == null) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (courses.isEmpty) {
+      body = Center(
+        child: Text(
+          'ยังไม่มีคอร์ส สร้างคอร์สแรกได้ที่ My Courses',
+          style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+        ),
+      );
+    } else {
+      body = RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [for (final c in courses) _tile(c)],
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Course Analytics')),
+      body: body,
+    );
+  }
 }
 
 class InstructorCourseDetailsScreen extends StatelessWidget {
