@@ -165,7 +165,13 @@ jobs:
 
       - name: Check formatting
         working-directory: ab_learning_app
-        run: dart format --output=none --set-exit-if-changed .
+        # On failure, show the exact change the formatter wants, then fail.
+        run: |
+          if ! dart format --output=none --set-exit-if-changed .; then
+            dart format . > /dev/null
+            git --no-pager diff
+            exit 1
+          fi
 
       - name: Flutter analyze
         working-directory: ab_learning_app
