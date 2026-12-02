@@ -101,7 +101,7 @@ jobs:
       - name: Apply migrations twice (idempotency) and run payments against MySQL
         env:
           TEST_DB_DSN: root:ci_root_pw@tcp(127.0.0.1:3306)/ab_learning_test?charset=utf8mb4&parseTime=true
-        run: go test -p 1 ./internal/database/... ./internal/payments/... ./internal/notifications/... ./internal/reviews/... ./internal/wallet/... ./internal/quiz/... ./internal/community/... ./internal/live/... ./internal/portfolio/... ./internal/jobs/... ./internal/career/... ./internal/settings/... ./internal/admin/... ./internal/talent/... -run 'TestMigrateFromEmpty|TestPaymentsAgainstMySQL|TestNotificationsAgainstMySQL|TestReviewsAgainstMySQL|TestWalletAgainstMySQL|TestLessonQuizAgainstMySQL|TestCommunityAgainstMySQL|TestLiveAgainstMySQL|TestPortfolioAgainstMySQL|TestJobsAgainstMySQL|TestCareerAgainstMySQL|TestSettingsAgainstMySQL|TestAdminRefundAgainstMySQL|TestTalentAgainstMySQL' -v -count=1
+        run: go test -p 1 ./internal/database/... ./internal/payments/... ./internal/notifications/... ./internal/reviews/... ./internal/wallet/... ./internal/quiz/... ./internal/community/... ./internal/live/... ./internal/portfolio/... ./internal/jobs/... ./internal/career/... ./internal/settings/... ./internal/admin/... ./internal/talent/... ./internal/payouts/... -run 'TestMigrateFromEmpty|TestPaymentsAgainstMySQL|TestNotificationsAgainstMySQL|TestReviewsAgainstMySQL|TestWalletAgainstMySQL|TestLessonQuizAgainstMySQL|TestCommunityAgainstMySQL|TestLiveAgainstMySQL|TestPortfolioAgainstMySQL|TestJobsAgainstMySQL|TestCareerAgainstMySQL|TestSettingsAgainstMySQL|TestAdminRefundAgainstMySQL|TestTalentAgainstMySQL|TestPayoutsAgainstMySQL' -v -count=1
 
   local-stack:
     name: Backend — Docker stack smoke

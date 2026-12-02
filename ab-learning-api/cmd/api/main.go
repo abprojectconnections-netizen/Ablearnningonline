@@ -29,6 +29,7 @@ import (
 	"github.com/ablearning/api/internal/middleware"
 	"github.com/ablearning/api/internal/notifications"
 	"github.com/ablearning/api/internal/payments"
+	"github.com/ablearning/api/internal/payouts"
 	"github.com/ablearning/api/internal/platform"
 	"github.com/ablearning/api/internal/portfolio"
 	"github.com/ablearning/api/internal/quiz"
@@ -110,6 +111,9 @@ func main() {
 	talent.NewHandler(talent.NewService(talent.NewRepository(db))).RegisterRoutes(mux, protected)
 	settingsSvc := settings.NewService(settings.NewRepository(db))
 	settings.NewHandler(settingsSvc).RegisterRoutes(mux, protected)
+	payouts.NewHandler(payouts.NewService(payouts.NewRepository(db), func(ctx context.Context) int {
+		return settingsSvc.Int(ctx, "platform_fee_percent")
+	})).RegisterRoutes(mux, protected)
 	paymentsSvc := payments.NewService(payments.NewRepository(db), paymentProvider(cfg))
 	payments.NewHandler(paymentsSvc).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{

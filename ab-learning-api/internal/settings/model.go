@@ -68,6 +68,9 @@ var Definitions = []Definition{
 	{Key: "allow_registration", Label: "เปิดรับสมัครสมาชิกใหม่", Default: true, Normalise: boolean},
 	{Key: "maintenance_mode", Label: "โหมดปิดปรับปรุง", Default: false, Normalise: boolean},
 	{Key: "max_upload_mb", Label: "ขนาดไฟล์อัปโหลดสูงสุด (MB)", Default: 200, Normalise: intRange(1, 2048)},
+	// Share of course revenue kept by the platform when payouts are
+	// calculated. Changing it affects only payout runs made afterwards.
+	{Key: "platform_fee_percent", Label: "ส่วนแบ่งแพลตฟอร์ม (%)", Default: 20, Normalise: intRange(0, 90)},
 }
 
 func definition(key string) (Definition, bool) {
