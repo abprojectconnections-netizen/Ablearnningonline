@@ -42,12 +42,14 @@ class PortfolioData {
   const PortfolioData({
     this.headline = '',
     this.summary = '',
+    this.openToWork = false,
     this.projects = const [],
   });
 
   factory PortfolioData.fromJson(Map<String, dynamic> json) => PortfolioData(
         headline: json['headline'] as String? ?? '',
         summary: json['summary'] as String? ?? '',
+        openToWork: json['open_to_work'] as bool? ?? false,
         projects: [
           for (final raw in (json['projects'] as List<dynamic>? ?? const []))
             if (raw is Map<String, dynamic>) PortfolioProject.fromJson(raw),
@@ -56,6 +58,9 @@ class PortfolioData {
 
   final String headline;
   final String summary;
+
+  /// Employers may find this portfolio in talent search (opt-in).
+  final bool openToWork;
   final List<PortfolioProject> projects;
 }
 
@@ -71,6 +76,9 @@ abstract class PortfolioRepository {
 
   Future<PortfolioData> load();
   Future<PortfolioData> saveProfile(String headline, String summary);
+
+  /// Turns talent-search visibility on or off, keeping [current]'s text.
+  Future<PortfolioData> setOpenToWork(PortfolioData current, bool on);
 
   /// Adds [project] when its id is 0, otherwise updates it.
   Future<PortfolioData> saveProject(PortfolioProject project);
@@ -109,6 +117,20 @@ class ApiPortfolioRepository implements PortfolioRepository {
       () => _client.dio.put<Map<String, dynamic>>(
         _base,
         data: {'headline': headline, 'summary': summary},
+      ),
+    );
+  }
+
+  @override
+  Future<PortfolioData> setOpenToWork(PortfolioData current, bool on) {
+    return _call(
+      () => _client.dio.put<Map<String, dynamic>>(
+        _base,
+        data: {
+          'headline': current.headline,
+          'summary': current.summary,
+          'open_to_work': on,
+        },
       ),
     );
   }
@@ -162,6 +184,11 @@ class OfflinePortfolioRepository implements PortfolioRepository {
 
   @override
   Future<PortfolioData> saveProfile(String headline, String summary) async {
+    throw const PortfolioException(0);
+  }
+
+  @override
+  Future<PortfolioData> setOpenToWork(PortfolioData current, bool on) async {
     throw const PortfolioException(0);
   }
 

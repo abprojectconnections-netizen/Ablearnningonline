@@ -1,173 +1,252 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/di/app_dependencies.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
-import '../application/employer_controller.dart';
-import '../models/employer_dashboard.dart';
+import '../data/talent_repository.dart';
 
-class EmployerDemoStore {
-  static final Set<int> shortlistedIds = {};
-  static final List<String> jobs = ['Backend Developer', 'Product Designer'];
-  static final Map<int, String> applicationStatuses = {3: 'Reviewing'};
-}
-
-class EmployerTalentScreen extends ConsumerWidget {
+/// Talent search over learners who opted in ("open to work"), from
+/// `/employer/talent`, with a shortlist saved on the server.
+class EmployerTalentScreen extends StatefulWidget {
   const EmployerTalentScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final applicants = ref.watch(topApplicantsProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Talent Search')),
-      body: applicants.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorState(
-            message: 'โหลดรายชื่อผู้สมัครไม่สำเร็จ',
-            onRetry: () => ref.invalidate(topApplicantsProvider)),
-        data: (people) => people.isEmpty
-            ? const Center(child: Text('ยังไม่มีผู้สมัครที่ตรงกับเงื่อนไข'))
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Text('ผู้สมัครที่แนะนำ', style: AppTypography.h2),
-                  const SizedBox(height: 6),
-                  Text('จัดอันดับตามความเหมาะสมกับตำแหน่งงาน',
-                      style: AppTypography.caption
-                          .copyWith(color: AppColors.textSecondary)),
-                  const SizedBox(height: 14),
-                  for (final applicant in people)
-                    _ApplicantCard(applicant: applicant),
-                ],
-              ),
-      ),
+  State<EmployerTalentScreen> createState() => _EmployerTalentScreenState();
+}
+
+class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  final List<TalentCandidate> _items = [];
+  int? _nextOffset;
+  bool _shortlistedOnly = false;
+  bool _loading = false;
+  bool _failed = false;
+  int _generation = 0;
+
+  TalentRepository get _repo => AppDependencies.talentRepository;
+
+  static final _muted =
+      AppTypography.caption.copyWith(color: AppColors.textSecondary);
+
+  @override
+  void initState() {
+    super.initState();
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _load(reset: true),
     );
   }
-}
 
-class _ApplicantCard extends StatefulWidget {
-  const _ApplicantCard({required this.applicant});
-  final TopApplicant applicant;
+  Future<void> _load({required bool reset}) async {
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _failed = false;
+      if (reset) {
+        _items.clear();
+        _nextOffset = null;
+      }
+    });
+    try {
+      final page = await _repo.search(
+        query: _query.text.trim(),
+        shortlistedOnly: _shortlistedOnly,
+        offset: reset ? 0 : (_nextOffset ?? 0),
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _items.addAll(page.items);
+        _nextOffset = page.nextOffset;
+        _loading = false;
+      });
+    } on Object catch (e) {
+      debugPrint('talent search failed: $e');
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
 
-  @override
-  State<_ApplicantCard> createState() => _ApplicantCardState();
-}
+  Future<void> _toggle(TalentCandidate c) async {
+    final on = !c.shortlisted;
+    try {
+      await _repo.setShortlisted(c.userId, on);
+      if (!mounted) return;
+      setState(() {
+        final i = _items.indexWhere((x) => x.userId == c.userId);
+        if (i < 0) return;
+        if (_shortlistedOnly && !on) {
+          _items.removeAt(i);
+        } else {
+          _items[i] = c.withShortlisted(on);
+        }
+      });
+    } on Object catch (e) {
+      debugPrint('shortlist failed: $e');
+      if (!mounted) return;
+      final hidden = e is TalentException && e.status == 404;
+      final message = hidden
+          ? 'ผู้เรียนคนนี้ปิดการค้นหาโปรไฟล์แล้ว'
+          : 'บันทึกรายชื่อไม่สำเร็จ ลองอีกครั้ง';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
 
-class _ApplicantCardState extends State<_ApplicantCard> {
-  @override
-  Widget build(BuildContext context) {
-    final applicant = widget.applicant;
-    final isShortlisted =
-        EmployerDemoStore.shortlistedIds.contains(applicant.userId);
+  Widget _card(TalentCandidate c) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.cardBorder)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                    child: Text(applicant.name.characters.first,
-                        style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700))),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(applicant.name,
-                          style: AppTypography.body
-                              .copyWith(fontWeight: FontWeight.w700)),
-                      Text(applicant.headline,
-                          style: AppTypography.caption
-                              .copyWith(color: AppColors.textSecondary))
-                    ])),
-                Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(AppRadius.badge)),
-                    child: Text(
-                        '${applicant.matchScore.toStringAsFixed(0)}% match',
-                        style: const TextStyle(
-                            color: Color(0xFF166534),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700))),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text('เหมาะกับตำแหน่ง ${applicant.jobTitle}',
-                style: AppTypography.caption),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                    child: OutlinedButton.icon(
-                        onPressed: () => _showProfile(context, applicant),
-                        icon:
-                            const Icon(Icons.person_search_outlined, size: 18),
-                        label: const Text('ดูโปรไฟล์'))),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: FilledButton.icon(
-                        onPressed: () => setState(() {
-                              if (isShortlisted) {
-                                EmployerDemoStore.shortlistedIds
-                                    .remove(applicant.userId);
-                              } else {
-                                EmployerDemoStore.shortlistedIds
-                                    .add(applicant.userId);
-                              }
-                            }),
-                        icon: Icon(
-                            isShortlisted
-                                ? Icons.bookmark
-                                : Icons.bookmark_add_outlined,
-                            size: 18),
-                        label:
-                            Text(isShortlisted ? 'บันทึกแล้ว' : 'Shortlist'))),
-              ],
-            ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  c.displayName,
+                  style: AppTypography.body
+                      .copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                key: ValueKey('shortlist-${c.userId}'),
+                tooltip: c.shortlisted ? 'นำออกจากรายชื่อ' : 'บันทึกรายชื่อ',
+                icon: Icon(
+                  c.shortlisted ? Icons.bookmark : Icons.bookmark_border,
+                  color: AppColors.primary,
+                ),
+                onPressed: _repo.bundledOnly ? null : () => _toggle(c),
+              ),
+            ],
+          ),
+          if (c.headline.isNotEmpty)
+            Text(c.headline, style: _muted),
+          if (c.summary.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(c.summary, style: AppTypography.caption),
           ],
-        ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in c.skills) Chip(label: Text(s)),
+              Chip(label: Text('${c.projectCount} ผลงาน')),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  void _showProfile(BuildContext context, TopApplicant applicant) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-          child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(applicant.name, style: AppTypography.h1),
-                    const SizedBox(height: 5),
-                    Text(applicant.headline,
-                        style: AppTypography.body
-                            .copyWith(color: AppColors.textSecondary)),
-                    const Divider(height: 26),
-                    Text('ตำแหน่งที่เหมาะสม: ${applicant.jobTitle}'),
-                    Text(
-                        'คะแนนความเหมาะสม: ${applicant.matchScore.toStringAsFixed(0)}%'),
-                    const SizedBox(height: 16),
-                    const Text('ข้อมูลผู้สมัครตัวอย่างจากระบบจัดอันดับ MVP',
-                        style: AppTypography.caption)
-                  ]))),
+  Widget _results() {
+    if (_items.isEmpty && _loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_items.isEmpty && _failed) {
+      return _ErrorState(
+        message: 'โหลดรายชื่อไม่สำเร็จ',
+        onRetry: () => _load(reset: true),
+      );
+    }
+    if (_items.isEmpty) {
+      final text = _shortlistedOnly
+          ? 'ยังไม่มีรายชื่อที่บันทึกไว้'
+          : 'ยังไม่มีผู้เรียนที่เปิดรับงานตรงกับคำค้นนี้';
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: Text(text)),
+      );
+    }
+    return Column(
+      children: [
+        for (final c in _items) _card(c),
+        if (_nextOffset != null)
+          TextButton(
+            onPressed: _loading ? null : () => _load(reset: false),
+            child: const Text('โหลดเพิ่ม'),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Talent Search')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: _query,
+            onChanged: _onQueryChanged,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'ค้นหาตามทักษะ หัวข้อ หรือชื่อผลงาน',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('ทั้งหมด'),
+                selected: !_shortlistedOnly,
+                onSelected: (_) {
+                  if (!_shortlistedOnly) return;
+                  setState(() => _shortlistedOnly = false);
+                  _load(reset: true);
+                },
+              ),
+              ChoiceChip(
+                label: const Text('บันทึกไว้'),
+                selected: _shortlistedOnly,
+                onSelected: (_) {
+                  if (_shortlistedOnly) return;
+                  setState(() => _shortlistedOnly = true);
+                  _load(reset: true);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'แสดงเฉพาะผู้เรียนที่เปิดรับงาน (Open to work) ไม่แสดงอีเมล',
+            style: _muted,
+          ),
+          const SizedBox(height: 12),
+          _results(),
+        ],
+      ),
     );
   }
 }

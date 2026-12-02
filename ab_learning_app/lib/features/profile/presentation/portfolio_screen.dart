@@ -97,6 +97,43 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     }
   }
 
+  Future<void> _setOpenToWork(PortfolioData data, bool on) async {
+    try {
+      final saved = await _repo.setOpenToWork(data, on);
+      if (!mounted) return;
+      setState(() => _data = saved);
+      final message = on
+          ? 'บริษัทค้นหาโปรไฟล์ของคุณได้แล้ว'
+          : 'ซ่อนโปรไฟล์จากการค้นหาของบริษัทแล้ว';
+      _toast(message);
+    } on Object catch (e) {
+      if (mounted) _toast(_errorText(e));
+    }
+  }
+
+  Widget _openToWork(PortfolioData data) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          key: const ValueKey('open-to-work'),
+          title: Text(
+            'เปิดรับงาน (Open to work)',
+            style: AppTypography.base(14, weight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            'ให้บริษัทค้นหาโปรไฟล์ของคุณได้ บริษัทเห็นชื่อ หัวข้อ และผลงาน '
+            'แต่ไม่เห็นอีเมล',
+            style: AppTypography.base(12, color: AppColors.textSecondary),
+          ),
+          value: data.openToWork,
+          onChanged: (on) => _setOpenToWork(data, on),
+        ),
+      ),
+    );
+  }
+
   Widget _header(PortfolioData data, bool editable) {
     final secondary = AppTypography.base(12, color: AppColors.textSecondary);
     return AppCard(
@@ -208,6 +245,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         else ...[
           if (editable || data.headline.isNotEmpty) ...[
             _header(data, editable),
+            const SizedBox(height: 12),
+          ],
+          if (editable) ...[
+            _openToWork(data),
             const SizedBox(height: 12),
           ],
           if (editable) ...[

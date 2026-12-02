@@ -5,6 +5,7 @@ import '../../features/catalog/data/catalog_repository.dart';
 import '../../features/certificates/data/certificates_repository.dart';
 import '../../features/checkout/data/orders_repository.dart';
 import '../../features/community/data/community_repository.dart';
+import '../../features/employer/data/talent_repository.dart';
 import '../../features/explore/data/explore_repository.dart';
 import '../../features/jobs/data/jobs_repository.dart';
 import '../../features/learn/data/learn_repository.dart';
@@ -40,6 +41,7 @@ class AppDependencies {
   static JobsRepository? _jobs;
   static CareerRepository? _career;
   static AdminSettingsRepository? _adminSettings;
+  static TalentRepository? _talent;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -164,6 +166,13 @@ class AppDependencies {
   static set adminSettingsRepository(AdminSettingsRepository value) =>
       _adminSettings = value;
 
+  static TalentRepository get talentRepository =>
+      _talent ??= ApiConfig.useMockAuth
+          ? const OfflineTalentRepository()
+          : ApiTalentRepository(apiClient);
+
+  static set talentRepository(TalentRepository value) => _talent = value;
+
   static void reset() {
     _client = null;
     _auth = null;
@@ -183,5 +192,6 @@ class AppDependencies {
     _jobs = null;
     _career = null;
     _adminSettings = null;
+    _talent = null;
   }
 }

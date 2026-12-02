@@ -73,6 +73,18 @@ class _FakePortfolio implements PortfolioRepository {
   }
 
   @override
+  Future<PortfolioData> setOpenToWork(PortfolioData current, bool on) async {
+    calls.add('open:$on');
+    _maybeRefuse();
+    return data = PortfolioData(
+      headline: current.headline,
+      summary: current.summary,
+      openToWork: on,
+      projects: data.projects,
+    );
+  }
+
+  @override
   Future<PortfolioData> saveProject(PortfolioProject project) async {
     calls.add('project:${project.id}:${project.title}:${project.tags}');
     _maybeRefuse();
@@ -213,10 +225,27 @@ void main() {
     expect(find.text('เพิ่มผลงาน'), findsOneWidget);
   });
 
+  testWidgets('open to work is off by default and can be switched on',
+      (t) async {
+    final repo = _FakePortfolio()
+      ..data = const PortfolioData(headline: 'Go dev', summary: 'APIs');
+    await _pump(t, repo);
+    final toggle = find.byKey(const ValueKey('open-to-work'));
+    expect(t.widget<SwitchListTile>(toggle).value, isFalse);
+
+    await t.tap(toggle);
+    await t.pumpAndSettle();
+    expect(repo.calls.last, 'open:true');
+    expect(repo.data.headline, 'Go dev');
+    expect(t.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(find.text('บริษัทค้นหาโปรไฟล์ของคุณได้แล้ว'), findsOneWidget);
+  });
+
   testWidgets('offline demo is read-only', (t) async {
     await _pump(t, const OfflinePortfolioRepository());
     expect(find.text('ระบบจองคิวร้านอาหาร'), findsOneWidget);
     expect(find.text('เพิ่มผลงาน'), findsNothing);
     expect(find.byTooltip('ลบผลงาน'), findsNothing);
+    expect(find.byKey(const ValueKey('open-to-work')), findsNothing);
   });
 }
