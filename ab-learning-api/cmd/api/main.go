@@ -52,6 +52,9 @@ func (v accessTokenVerifier) Verify(token string) (int64, string, error) {
 
 func main() {
 	cfg := config.Load()
+	if err := platform.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatal(err)
+	}
 
 	if err := database.Migrate(cfg.DBDSN, cfg.MigrationsDir); err != nil {
 		log.Fatalf("migrate: %v", err)

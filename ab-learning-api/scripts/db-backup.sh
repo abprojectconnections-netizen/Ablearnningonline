@@ -11,7 +11,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [ -f .env ]; then set -a; . ./.env; set +a; fi
+# ENV_FILE / COMPOSE_FILE let the staging stack reuse these scripts
+# (deployments/staging/staging.sh sets both); defaults: local stack.
+ENV_FILE="${ENV_FILE:-.env}"
+if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 DB="${MYSQL_DATABASE:-ab_learning}"
 ROOT_PW="${MYSQL_ROOT_PASSWORD:-root_dev_pw}"
 DIR="${1:-backups}"

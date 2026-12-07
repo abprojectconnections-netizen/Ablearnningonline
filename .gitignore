@@ -45,3 +45,7 @@ ab-learning-api/mysql/
 
 # stray file created by local tooling
 ab-learning-api/mysql
+# Real environment files for deployed stacks (templates are *.example)
+**/.env.staging
+**/.env.production
+deployments/staging/backups/

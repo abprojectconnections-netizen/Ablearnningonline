@@ -196,6 +196,75 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  staging-config:
+    name: Staging config — build, deploy, verify, rollback (throwaway runner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [backend]
+    defaults:
+      run:
+        working-directory: deployments/staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate a throwaway .env.staging (random secrets, never stored)
+        run: |
+          cp env.staging.example .env.staging
+          chmod 600 .env.staging
+          sed -i \
+            -e "s|^PUBLIC_ORIGIN=.*|PUBLIC_ORIGIN=http://localhost:8088|" \
+            -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)|" \
+            -e "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=$(openssl rand -hex 16)|" \
+            -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^PAYMENT_WEBHOOK_SECRET=.*|PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)|" \
+            .env.staging
+      - name: Preflight rejects a bad env file
+        run: |
+          cp .env.staging /tmp/bad.env && chmod 600 /tmp/bad.env
+          sed -i -e "s|^JWT_SECRET=.*|JWT_SECRET=short|" -e "s|^AUTH_DELIVERY=.*|AUTH_DELIVERY=log|" /tmp/bad.env
+          if ENV_FILE=/tmp/bad.env ./staging.sh preflight; then
+            echo "preflight accepted a short JWT secret and AUTH_DELIVERY=log" >&2; exit 1
+          fi
+      - name: First deploy (preflight, backup, build, up, verify)
+        run: ./staging.sh deploy
+      - name: Browser check (CSP, console errors, Flutter mounts)
+        run: |
+          pip install --quiet selenium==4.27.1
+          python3 ci/browser_check.py http://localhost:8088/
+      - name: Register a user through the proxy
+        run: |
+          code=$(curl -s -o /tmp/reg.json -w "%{http_code}" -H "Content-Type: application/json" \
+            -d '{"first_name":"Staging","last_name":"Check","email":"staging-check@example.com","password":"Str0ng-Passw0rd!"}' \
+            http://localhost:8088/api/v1/auth/register)
+          cat /tmp/reg.json; echo
+          [ "$code" = 201 ] || [ "$code" = 200 ]
+      - name: Second deploy keeps the first as rollback and backs up data
+        run: |
+          ./staging.sh deploy
+          ls -l backups/
+          ls backups/*.sql.gz backups/uploads-*.tar.gz
+          docker image inspect ab-learning-api:rollback ab-learning-web:rollback >/dev/null
+      - name: Rollback restarts the previous images and verifies
+        run: ./staging.sh rollback
+      - name: Registered user survived both deploys and the rollback
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" \
+            -d '{"identifier":"staging-check@example.com","password":"Str0ng-Passw0rd!"}' \
+            http://localhost:8088/api/v1/auth/login)
+          [ "$code" = 200 ]
+      - name: Screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-home
+          path: deployments/staging/staging-home.png
+          if-no-files-found: ignore
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --env-file .env.staging logs --tail=200
+      - name: Tear down (throwaway runner)
+        if: always()
+        run: docker compose --env-file .env.staging down -v
+
   e2e-web:
     name: E2E — Flutter web against the Docker stack
     runs-on: ubuntu-latest

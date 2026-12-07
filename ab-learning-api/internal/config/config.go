@@ -36,6 +36,9 @@ type Config struct {
 	StripeWebhookSecret string
 	StripeSuccessURL    string // {ORDER_CODE} is replaced with the order code
 	StripeCancelURL     string
+	// TrustedProxies lists reverse-proxy CIDRs whose X-Forwarded-For is
+	// believed (rate limiting). Empty: the header is ignored.
+	TrustedProxies string
 }
 
 func Load() Config {
@@ -64,6 +67,7 @@ func Load() Config {
 		PaymentProvider:      get("PAYMENT_PROVIDER", "sandbox"),
 		StripeSecretKey:      os.Getenv("STRIPE_SECRET_KEY"),
 		StripeWebhookSecret:  os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		TrustedProxies:       os.Getenv("TRUSTED_PROXIES"),
 	}
 	// Flutter web uses hash routes: return the buyer to the Learn tab.
 	c.StripeSuccessURL = get("STRIPE_SUCCESS_URL", c.CORSAllowOrigin+"/#/learn?order={ORDER_CODE}")
