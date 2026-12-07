@@ -1,0 +1,39 @@
+name: Go dependency update (dry run)
+
+# Manual helper: resolves a Go module upgrade with the normal checksum
+# database verification and prints the go.mod / go.sum change. It never
+# commits or pushes; apply the printed diff in a normal commit.
+on:
+  workflow_dispatch:
+    inputs:
+      modules:
+        description: 'Space-separated module@version list, e.g. github.com/x/y@v1.2.3'
+        required: true
+      go_directive:
+        description: 'Optional go directive for go.mod, e.g. 1.24'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ab-learning-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Resolve
+        env:
+          MODULES: ${{ inputs.modules }}
+          GO_DIRECTIVE: ${{ inputs.go_directive }}
+        run: |
+          if [ -n "$GO_DIRECTIVE" ]; then go mod edit -go="$GO_DIRECTIVE"; fi
+          for m in $MODULES; do go get "$m"; done
+          go mod tidy
+          go build ./...
+          git --no-pager diff -- go.mod go.sum
