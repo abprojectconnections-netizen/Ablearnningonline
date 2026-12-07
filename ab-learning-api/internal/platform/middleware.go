@@ -49,14 +49,23 @@ func Recover(next http.Handler) http.Handler {
 
 // ---- CORS ----
 
+// Request headers and methods a browser may use across origins. Every
+// header the API reads from requests must be listed, or the browser's
+// preflight blocks the call (Idempotency-Key: checkout and wallet top-up;
+// PATCH: live session status).
+const (
+	CORSAllowHeaders = "Authorization, Content-Type, Idempotency-Key"
+	CORSAllowMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+)
+
 // CORS allows the Flutter web build (served from a different origin during
 // development) to call this API. Tighten AllowedOrigin in production.
 func CORS(allowedOrigin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Allow-Methods", CORSAllowMethods)
+			w.Header().Set("Access-Control-Allow-Headers", CORSAllowHeaders)
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return

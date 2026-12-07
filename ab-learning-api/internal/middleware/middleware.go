@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ablearning/api/internal/httpx"
+	"github.com/ablearning/api/internal/platform"
 	"github.com/ablearning/api/internal/security"
 )
 
@@ -78,8 +79,8 @@ func (s *statusWriter) WriteHeader(c int) { s.status = c; s.ResponseWriter.Write
 func Common(allowOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", allowOrigin)
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", platform.CORSAllowHeaders)
+		w.Header().Set("Access-Control-Allow-Methods", platform.CORSAllowMethods)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -91,7 +92,8 @@ func Common(allowOrigin string, next http.Handler) http.Handler {
 				log.Printf("panic: %v", rec)
 				httpx.Error(sw, http.StatusInternalServerError, "internal error")
 			}
-			log.Printf("%s %s %d %s", r.Method, r.URL.Path, sw.status, time.Since(start).Round(time.Millisecond))
+			// %q escapes control characters, so a crafted URL cannot forge log lines.
+			log.Printf("%s %q %d %s", r.Method, r.URL.Path, sw.status, time.Since(start).Round(time.Millisecond)) // #nosec G706 -- path is quoted
 		}()
 		next.ServeHTTP(sw, r)
 	})
