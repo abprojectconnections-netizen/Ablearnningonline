@@ -88,18 +88,17 @@ func (p *StripeProvider) CreatePayment(orderCode string, amount float64) (Paymen
 		return Payment{}, fmt.Errorf("%w: amount must be positive", ErrInvalidRequest)
 	}
 	sub := func(u string) string { return strings.ReplaceAll(u, "{ORDER_CODE}", url.QueryEscape(orderCode)) }
-	form := url.Values{
-		"mode":                                          {"payment"},
-		"client_reference_id":                           {orderCode},
-		"metadata[order_code]":                          {orderCode},
-		"success_url":                                   {sub(p.successURL)},
-		"cancel_url":                                    {sub(p.cancelURL)},
-		"line_items[0][quantity]":                       {"1"},
-		"line_items[0][price_data][currency]":           {"thb"},
-		"line_items[0][price_data][unit_amount]":        {strconv.FormatInt(satang, 10)},
-		"line_items[0][price_data][product_data][name]": {"AB LEARNING order " + orderCode},
-		"payment_intent_data[metadata][order_code]":     {orderCode},
-	}
+	form := url.Values{}
+	form.Set("mode", "payment")
+	form.Set("client_reference_id", orderCode)
+	form.Set("metadata[order_code]", orderCode)
+	form.Set("success_url", sub(p.successURL))
+	form.Set("cancel_url", sub(p.cancelURL))
+	form.Set("line_items[0][quantity]", "1")
+	form.Set("line_items[0][price_data][currency]", "thb")
+	form.Set("line_items[0][price_data][unit_amount]", strconv.FormatInt(satang, 10))
+	form.Set("line_items[0][price_data][product_data][name]", "AB LEARNING order "+orderCode)
+	form.Set("payment_intent_data[metadata][order_code]", orderCode)
 	var s struct {
 		ID       string `json:"id"`
 		URL      string `json:"url"`
