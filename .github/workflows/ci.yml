@@ -99,10 +99,29 @@ jobs:
       - uses: actions/setup-go@v4
         with:
           go-version: '1.26.x'
-      - name: Apply migrations twice (idempotency) and run payments against MySQL
+      - name: All tests against MySQL (unit + integration), with coverage
         env:
           TEST_DB_DSN: root:ci_root_pw@tcp(127.0.0.1:3306)/ab_learning_test?charset=utf8mb4&parseTime=true
-        run: go test -p 1 ./internal/database/... ./internal/payments/... ./internal/notifications/... ./internal/reviews/... ./internal/wallet/... ./internal/quiz/... ./internal/community/... ./internal/live/... ./internal/portfolio/... ./internal/jobs/... ./internal/career/... ./internal/settings/... ./internal/admin/... ./internal/talent/... ./internal/payouts/... ./internal/corporate/... ./cmd/api/... -run 'TestMigrateFromEmpty|TestPaymentsAgainstMySQL|TestNotificationsAgainstMySQL|TestReviewsAgainstMySQL|TestWalletAgainstMySQL|TestLessonQuizAgainstMySQL|TestCommunityAgainstMySQL|TestLiveAgainstMySQL|TestPortfolioAgainstMySQL|TestJobsAgainstMySQL|TestCareerAgainstMySQL|TestSettingsAgainstMySQL|TestAdminRefundAgainstMySQL|TestTalentAgainstMySQL|TestPayoutsAgainstMySQL|TestCorporateAssignAgainstMySQL|TestRBACMatrixAgainstMySQL' -v -count=1
+        run: |
+          set -o pipefail
+          go test -p 1 -count=1 -coverpkg=./internal/...,./cmd/... -coverprofile=coverage-mysql.out ./... 2>&1 | tee test-mysql.log
+          # Every integration test must have run: a skip here means a test
+          # silently did not reach MySQL.
+          if grep -E -- '--- SKIP: Test.*AgainstMySQL|--- SKIP: TestMigrate|--- SKIP: TestRBAC' test-mysql.log; then
+            echo "::error::integration tests were skipped although TEST_DB_DSN is set"; exit 1
+          fi
+          echo "## Backend coverage (unit + MySQL integration)" >> "$GITHUB_STEP_SUMMARY"
+          go tool cover -func=coverage-mysql.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          # Statements covered per package, from the raw profile.
+          awk 'NR > 1 {st[$1] = $2; if ($3 > 0) hit[$1] = 1} END {for (b in st) {f = b; sub(/:.*/, "", f); n = split(f, d, "/"); p = d[n-1]; T[p] += st[b]; if (b in hit) C[p] += st[b]} for (p in T) printf "%-16s %5.1f%%\n", p, 100 * C[p] / T[p]}' coverage-mysql.out | sort -k2 -n | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload MySQL coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage-mysql
+          path: ab-learning-api/coverage-mysql.out
 
   security:
     name: Security — govulncheck & gosec
