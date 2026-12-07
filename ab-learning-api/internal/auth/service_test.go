@@ -53,8 +53,8 @@ func TestUpdateMeSavesTrimmedNameAndReturnsUser(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("SELECT u.id").
 		WithArgs(int64(7)).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "email", "code", "first", "last", "avatar", "hash", "status"}).
-			AddRow(int64(7), "a@x.test", "LEARNER", "Anan", "Suksawat", "", "h", "active"))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "email", "code", "first", "last", "avatar", "hash", "status", "pw_changed"}).
+			AddRow(int64(7), "a@x.test", "LEARNER", "Anan", "Suksawat", "", "h", "active", nil))
 
 	u, err := service.UpdateMe(7, UpdateProfileRequest{FirstName: " Anan ", LastName: "Suksawat "})
 	if err != nil {

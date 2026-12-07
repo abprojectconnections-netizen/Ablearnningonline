@@ -51,6 +51,7 @@ func newHarness(t *testing.T) *apiHarness {
 		RateLimitRequests: 1_000_000, RateLimitWindowSec: 60,
 		PaymentMode: "sandbox", PaymentProvider: "sandbox", PaymentWebhookSecret: "harness-webhook-secret",
 		CORSAllowOrigin: "http://localhost",
+		AuthDelivery:    "log", // dev delivery: codes and reset tokens go to the log
 	}, db)
 	return &apiHarness{t: t, db: db, handler: h}
 }

@@ -1,7 +1,10 @@
 package auth
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +26,7 @@ func (f *fakeNotifier) SendResetToken(email, token string) error {
 	return nil
 }
 
-var userCols = []string{"id", "email", "code", "first", "last", "avatar", "hash", "status"}
+var userCols = []string{"id", "email", "code", "first", "last", "avatar", "hash", "status", "pw_changed"}
 
 func newMockService(t *testing.T) (*Service, sqlmock.Sqlmock) {
 	t.Helper()
@@ -79,9 +82,13 @@ func TestVerifyOTPConsumesCodeAndVerifiesEmail(t *testing.T) {
 func TestVerifyOTPWrongOrExpiredCode(t *testing.T) {
 	svc, mock := newMockService(t)
 	mock.ExpectBegin()
-	mock.ExpectExec("UPDATE otp_verifications").
+	mock.ExpectExec("UPDATE otp_verifications SET consumed_at").
 		WillReturnResult(sqlmock.NewResult(0, 0))
-	mock.ExpectRollback()
+	// The miss counts against the open codes (burned after OTPMaxAttempts).
+	mock.ExpectExec(`SET failed_attempts = failed_attempts \+ 1`).
+		WithArgs(OTPMaxAttempts, sqlmock.AnyArg(), int64(5), "register", sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
 
 	if err := svc.VerifyOTP(5, "000000"); !errors.Is(err, ErrInvalidCode) {
 		t.Fatalf("VerifyOTP = %v, want ErrInvalidCode", err)
@@ -120,7 +127,7 @@ func TestResendOTPIssuesAndDeliversANewCode(t *testing.T) {
 	mock.ExpectQuery("SELECT u.id").
 		WithArgs(int64(5)).
 		WillReturnRows(sqlmock.NewRows(userCols).
-			AddRow(int64(5), "a@x.test", "LEARNER", "A", "B", "", "h", "active"))
+			AddRow(int64(5), "a@x.test", "LEARNER", "A", "B", "", "h", "active", nil))
 	mock.ExpectExec("INSERT INTO otp_verifications").
 		WithArgs(int64(5), sqlmock.AnyArg(), "register", sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
@@ -162,7 +169,7 @@ func TestForgotPasswordStoresOnlyAHashOfTheToken(t *testing.T) {
 	mock.ExpectQuery("SELECT u.id").
 		WithArgs("a@x.test").
 		WillReturnRows(sqlmock.NewRows(userCols).
-			AddRow(int64(5), "a@x.test", "LEARNER", "A", "B", "", "h", "active"))
+			AddRow(int64(5), "a@x.test", "LEARNER", "A", "B", "", "h", "active", nil))
 	mock.ExpectExec("INSERT INTO password_resets").
 		WithArgs(int64(5), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
@@ -207,5 +214,45 @@ func TestSavePreferencesValidates(t *testing.T) {
 		if err := svc.SavePreferences(7, req); !errors.Is(err, ErrValidation) {
 			t.Fatalf("SavePreferences(%+v) = %v, want ErrValidation", req, err)
 		}
+	}
+}
+
+func TestResetPasswordValidatesBeforeTouchingTheDatabase(t *testing.T) {
+	svc, mock := newMockService(t)
+	if err := svc.ResetPassword("short", "long-enough-pw"); !errors.Is(err, ErrInvalidCode) {
+		t.Fatalf("malformed token: %v", err)
+	}
+	if err := svc.ResetPassword(strings.Repeat("a", 64), "short"); !errors.Is(err, ErrValidation) {
+		t.Fatalf("short password: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestResetPasswordLooksUpTheHashAndIsSingleUse(t *testing.T) {
+	svc, mock := newMockService(t)
+	token := strings.Repeat("ab", 32)
+	sum := sha256.Sum256([]byte(token))
+	mock.ExpectBegin()
+	mock.ExpectQuery("SELECT user_id FROM password_resets").
+		WithArgs(hex.EncodeToString(sum[:]), sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow(int64(5)))
+	mock.ExpectExec("UPDATE users SET password_hash").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE password_resets SET used_at").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	if err := svc.ResetPassword(token, "new-password-1"); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	// Used or expired: no row.
+	mock.ExpectBegin()
+	mock.ExpectQuery("SELECT user_id FROM password_resets").WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
+	mock.ExpectRollback()
+	if err := svc.ResetPassword(token, "new-password-1"); !errors.Is(err, ErrInvalidCode) {
+		t.Fatalf("second use: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }

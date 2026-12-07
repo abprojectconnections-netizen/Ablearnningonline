@@ -127,5 +127,9 @@ func (s *Service) Refresh(refreshToken string) (AuthTokenResponse, error) {
 	if err != nil || u.Status != "active" {
 		return AuthTokenResponse{}, ErrInvalidCredentials
 	}
+	// A password reset signs out every session that started before it.
+	if u.PasswordChangedAt.Valid && claims.Iat < u.PasswordChangedAt.Time.Unix() {
+		return AuthTokenResponse{}, ErrInvalidCredentials
+	}
 	return s.tokens(u)
 }

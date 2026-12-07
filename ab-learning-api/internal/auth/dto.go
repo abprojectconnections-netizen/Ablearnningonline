@@ -77,3 +77,8 @@ func toUserResponse(u User) UserResponse {
 		AvatarURL: &avatarURL,
 	}
 }
+
+type ResetPasswordRequest struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}

@@ -18,18 +18,20 @@ type userRow struct {
 	User
 	PasswordHash string
 	Status       string
+	// PasswordChangedAt: refresh tokens issued before it are refused.
+	PasswordChangedAt sql.NullTime
 }
 
 const userSelect = `
 	SELECT u.id, u.email, r.code, COALESCE(p.first_name,''), COALESCE(p.last_name,''),
-	       COALESCE(p.avatar_url,''), u.password_hash, u.status
+	       COALESCE(p.avatar_url,''), u.password_hash, u.status, u.password_changed_at
 	FROM users u
 	JOIN roles r ON r.id = u.role_id
 	LEFT JOIN profiles p ON p.user_id = u.id`
 
 func (r *Repository) scan(row *sql.Row) (userRow, error) {
 	var u userRow
-	err := row.Scan(&u.ID, &u.Email, &u.Role, &u.FirstName, &u.LastName, &u.AvatarURL, &u.PasswordHash, &u.Status)
+	err := row.Scan(&u.ID, &u.Email, &u.Role, &u.FirstName, &u.LastName, &u.AvatarURL, &u.PasswordHash, &u.Status, &u.PasswordChangedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return userRow{}, ErrNotFound
 	}

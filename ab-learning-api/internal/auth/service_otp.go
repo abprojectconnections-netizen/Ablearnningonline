@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/ablearning/api/internal/security"
 )
 
 const (
@@ -120,6 +122,31 @@ func (s *Service) ForgotPassword(email string) error {
 		return err
 	}
 	return s.notifier.SendResetToken(u.Email, token)
+}
+
+// ResetPassword sets a new password with a token from ForgotPassword. The
+// token works once and only before it expires.
+func (s *Service) ResetPassword(token, password string) error {
+	token = strings.TrimSpace(token)
+	if len(token) != 64 {
+		return ErrInvalidCode
+	}
+	if len(password) < 8 {
+		return errors.Join(ErrValidation, errors.New("password must be at least 8 characters"))
+	}
+	hash, err := security.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256([]byte(token))
+	ok, err := s.repo.ResetPassword(hex.EncodeToString(sum[:]), hash, time.Now().UTC().Truncate(time.Second))
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrInvalidCode
+	}
+	return nil
 }
 
 var goalEnum = map[string]string{

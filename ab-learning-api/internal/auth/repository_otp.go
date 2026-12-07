@@ -24,8 +24,13 @@ func (r *Repository) LastOTPAt(userID int64, purpose string) (time.Time, bool, e
 	return created, err == nil, err
 }
 
+// OTPMaxAttempts wrong guesses burn every open code of that purpose, so a
+// 6-digit code cannot be brute-forced; the user asks for a new one.
+const OTPMaxAttempts = 5
+
 // ConsumeOTP marks a matching, unexpired, unused code as consumed. For the
-// `register` purpose it also stamps users.email_verified_at.
+// `register` purpose it also stamps users.email_verified_at. A wrong code
+// counts as a failed attempt on the open codes.
 func (r *Repository) ConsumeOTP(userID int64, code, purpose string, now time.Time) (bool, error) {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -40,7 +45,16 @@ func (r *Repository) ConsumeOTP(userID int64, code, purpose string, now time.Tim
 		return false, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return false, nil
+		// MySQL applies SET assignments left to right, so the second one
+		// sees the incremented count.
+		if _, err := tx.Exec(`UPDATE otp_verifications
+			SET failed_attempts = failed_attempts + 1,
+			    consumed_at = IF(failed_attempts >= ?, ?, consumed_at)
+			WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL AND expires_at > ?`,
+			OTPMaxAttempts, now, userID, purpose, now); err != nil {
+			return false, err
+		}
+		return false, tx.Commit()
 	}
 	if purpose == "register" {
 		if _, err := tx.Exec(`UPDATE users SET email_verified_at = ? WHERE id = ? AND email_verified_at IS NULL`, now, userID); err != nil {
@@ -73,4 +87,32 @@ func (r *Repository) SavePreferences(userID int64, interestsJSON []byte, level, 
 		ON DUPLICATE KEY UPDATE interests = VALUES(interests), level = VALUES(level), goal = VALUES(goal)`,
 		userID, interestsJSON, level, goal)
 	return err
+}
+
+// ResetPassword uses a reset token once: it sets the new password hash,
+// records when it changed (older refresh tokens stop working), and marks
+// every open reset token of the user as used.
+func (r *Repository) ResetPassword(tokenHash, passwordHash string, now time.Time) (bool, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var userID int64
+	err = tx.QueryRow(`SELECT user_id FROM password_resets
+		WHERE token = ? AND used_at IS NULL AND expires_at > ? FOR UPDATE`, tokenHash, now).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(`UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?`,
+		passwordHash, now, userID); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(`UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL`, now, userID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }

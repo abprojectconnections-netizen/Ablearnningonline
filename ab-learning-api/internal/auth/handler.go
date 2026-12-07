@@ -20,6 +20,7 @@ func Register(mux *http.ServeMux, guard middleware.Guard, svc *Service) {
 	mux.HandleFunc("POST /api/v1/auth/verify-otp", h.verifyOTP)
 	mux.HandleFunc("POST /api/v1/auth/resend-otp", h.resendOTP)
 	mux.HandleFunc("POST /api/v1/auth/forgot-password", h.forgotPassword)
+	mux.HandleFunc("POST /api/v1/auth/reset-password", h.resetPassword)
 	mux.Handle("POST /api/v1/me/preferences", guard.Require(h.savePreferences))
 }
 
@@ -173,5 +174,23 @@ func (h *Handler) savePreferences(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "internal error")
 	default:
 		httpx.JSON(w, http.StatusOK, map[string]string{"status": "saved"})
+	}
+}
+
+func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
+	var req ResetPasswordRequest
+	if err := httpx.Decode(w, r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	switch err := h.svc.ResetPassword(req.Token, req.Password); {
+	case errors.Is(err, ErrInvalidCode):
+		httpx.Error(w, http.StatusUnprocessableEntity, "invalid or expired reset link")
+	case errors.Is(err, ErrValidation):
+		httpx.Error(w, http.StatusUnprocessableEntity, err.Error())
+	case err != nil:
+		httpx.Error(w, http.StatusInternalServerError, "internal error")
+	default:
+		httpx.JSON(w, http.StatusOK, map[string]string{"status": "password_changed"})
 	}
 }
