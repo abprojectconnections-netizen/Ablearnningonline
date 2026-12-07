@@ -1,6 +1,7 @@
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_models.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
+import 'package:ab_learning_app/features/course/presentation/curriculum_screen.dart';
 import 'package:ab_learning_app/features/course/presentation/hifi_course_detail_screen.dart';
 import 'package:ab_learning_app/features/course/presentation/hifi_video_player_screen.dart';
 import 'package:ab_learning_app/features/home/models/home_feed.dart';
@@ -89,6 +90,13 @@ Widget _app(String initial) => MaterialApp.router(
             path: '/course/:id',
             builder: (_, s) =>
                 HifiCourseDetailScreen(courseId: s.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'curriculum',
+                builder: (_, s) =>
+                    CurriculumScreen(courseId: s.pathParameters['id']!),
+              ),
+            ],
           ),
           GoRoute(
             path: '/player/:id',
@@ -175,6 +183,32 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('บันทึกความคืบหน้าไม่สำเร็จ'), findsOneWidget);
+    });
+  });
+
+  group('Curriculum', () {
+    // After buying a server course the app opens its curriculum; it used to
+    // show the bundled sample course instead.
+    testWidgets('a numeric id lists the server lessons', (tester) async {
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7/curriculum'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server Course'), findsOneWidget);
+      expect(find.text('Server Lesson One'), findsOneWidget);
+      expect(find.text('1:30'), findsOneWidget);
+      expect(find.textContaining('lessons completed'), findsNothing);
+
+      await tester.tap(find.text('Server Lesson One'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HifiVideoPlayerScreen), findsOneWidget);
+    });
+
+    testWidgets('a text id keeps the bundled demo course', (tester) async {
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/c1/curriculum'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('lessons completed'), findsOneWidget);
     });
   });
 }

@@ -68,6 +68,8 @@ void main() {
     await tapWhenVisible(t, find.textContaining('ชำระเงิน ฿'));
     await waitFor(t, find.text('ชำระเงินสำเร็จ'));
     await tapWhenVisible(t, find.text('เริ่มเรียนเลย'));
+    // The bought course's real lessons, not the bundled demo course.
     await waitFor(t, find.text('Project layout'));
+    expect(find.textContaining('lessons completed'), findsNothing);
   });
 }
