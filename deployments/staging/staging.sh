@@ -92,7 +92,9 @@ verify() {
     '[ "$(curl -s -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" \
         -d "{\"identifier\":\"learner@ablearning.co\",\"password\":\"Password123!\"}" \
         "$base/api/v1/auth/login")" = 401 ]'
-  check "database port not published" '! "${COMPOSE[@]}" port mysql 3306 >/dev/null 2>&1'
+  # "port" prints ":0" (exit 0) when nothing is published.
+  check "database port not published" \
+    '! "${COMPOSE[@]}" port mysql 3306 2>/dev/null | grep -qE ":[1-9][0-9]*$"'
   [ $fail = 0 ] || die "verification failed — consider ./staging.sh rollback"
   echo "Verification passed."
 }
