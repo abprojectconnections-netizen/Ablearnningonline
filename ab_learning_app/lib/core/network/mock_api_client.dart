@@ -335,6 +335,8 @@ class MockApiClient implements ApiClient {
       'training_budget': 500000.0,
       'active_learners': 1,
       'completion_rate_pct': 68.0,
+      'training_hours': 42.5,
+      'enrollments': 3,
     };
   }
 

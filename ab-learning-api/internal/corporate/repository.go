@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -32,7 +33,8 @@ func (r *Repository) Dashboard(ctx context.Context, orgID int64) (Dashboard, err
 	var d Dashboard
 	var employees, active, enrollments, completed int
 	var hours, budget float64
-	if err := r.db.QueryRowContext(ctx, `SELECT name, training_budget FROM organizations WHERE id = ?`, orgID).Scan(&d.Organization, &budget); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT name, training_budget, COALESCE(employee_count, 0) FROM organizations WHERE id = ?`, orgID).
+		Scan(&d.Organization, &budget, &d.EmployeeCount); err != nil {
 		return d, err
 	}
 	err := r.db.QueryRowContext(ctx, `
@@ -53,6 +55,13 @@ func (r *Repository) Dashboard(ctx context.Context, orgID int64) (Dashboard, err
 	if enrollments > 0 {
 		rate = float64(completed) * 100 / float64(enrollments)
 	}
+	d.OrganizationName = d.Organization
+	d.RegisteredEmployees = employees
+	d.TrainingBudget = budget
+	d.ActiveLearners = active
+	d.CompletionRatePct = math.Round(rate*10) / 10
+	d.TrainingHours = math.Round(hours*10) / 10
+	d.Enrollments = enrollments
 	d.KPIs = []KPI{
 		{"Employees", fmt.Sprint(employees)},
 		{"Active Learners", fmt.Sprint(active)},

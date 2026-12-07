@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../../../data/mock/current_user.dart';
 import '../../../core/navigation/role_menus.dart';
+import '../application/corporate_controller.dart';
 
 class CorporateEmployee {
   CorporateEmployee(
@@ -507,29 +509,55 @@ class _LearningPathCard extends StatelessWidget {
   }
 }
 
-class CorporateReportsScreen extends StatelessWidget {
+/// Learning report from the organization's live figures
+/// (`GET /corporate/dashboard`).
+class CorporateReportsScreen extends ConsumerWidget {
   const CorporateReportsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dashboard = ref.watch(corporateDashboardProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('รายงานการเรียน')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          _ReportMetric(
+      body: dashboard.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('โหลดรายงานไม่สำเร็จ'),
+              TextButton(
+                onPressed: () => ref.invalidate(corporateDashboardProvider),
+                child: const Text('ลองใหม่'),
+              ),
+            ],
+          ),
+        ),
+        data: (d) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _ReportMetric(
               title: 'อัตราเรียนจบ',
-              value: '68%',
-              detail: 'เพิ่มขึ้น 6% จากเดือนก่อน'),
-          _ReportMetric(
-              title: 'ผู้เรียนที่ active',
-              value: '386',
-              detail: 'จากพนักงานที่ลงทะเบียน 500 คน'),
-          _ReportMetric(
-              title: 'ชั่วโมงเรียนเดือนนี้',
-              value: '1,240 ชม.',
-              detail: 'ข้อมูลตัวอย่างสำหรับ MVP'),
-        ],
+              value: '${d.completionRatePct.toStringAsFixed(0)}%',
+              detail: 'จากการลงทะเบียนเรียน ${d.enrollments} รายการ',
+            ),
+            _ReportMetric(
+              title: 'ผู้เรียนที่กำลังเรียน',
+              value: '${d.activeLearners}',
+              detail: 'จากพนักงานที่ลงทะเบียน ${d.registeredEmployees} คน',
+            ),
+            _ReportMetric(
+              title: 'ชั่วโมงเรียนที่จบแล้ว',
+              value: '${d.trainingHours.toStringAsFixed(1)} ชม.',
+              detail: 'นับจากความยาวคอร์สที่เรียนจบ',
+            ),
+            _ReportMetric(
+              title: 'งบฝึกอบรมคงเหลือ',
+              value: formatBahtExact(d.trainingBudget),
+              detail: 'หักเมื่อมอบหมายคอร์สให้พนักงาน',
+            ),
+          ],
+        ),
       ),
     );
   }

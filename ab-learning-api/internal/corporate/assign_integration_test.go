@@ -158,6 +158,16 @@ func TestCorporateAssignAgainstMySQL(t *testing.T) {
 	if _, err := svc.Assign(ctx, admin, path, AssignInput{OrgUserIDs: []int64{stranger}}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("employee of another organization: %v", err)
 	}
+	// The dashboard reports the same figures the app shows.
+	dash, err := svc.Dashboard(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dash.OrganizationName != fmt.Sprintf("Corp %d", stamp) || dash.TrainingBudget != 300 ||
+		dash.RegisteredEmployees != 5 || dash.Enrollments != 3 {
+		t.Fatalf("dashboard: %+v", dash)
+	}
+
 	var charges, audits int
 	_ = db.QueryRow(`SELECT COUNT(*) FROM corporate_enrollment_charges WHERE organization_id = ?`, org).Scan(&charges)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM audit_logs WHERE action IN ('corporate.assign','corporate.unassign') AND target_id = ?`, path).Scan(&audits)

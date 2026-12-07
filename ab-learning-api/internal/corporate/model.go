@@ -22,6 +22,15 @@ type Dashboard struct {
 	Organization string            `json:"organization"`
 	KPIs         []KPI             `json:"kpis"`
 	Departments  []DeptPerformance `json:"departments"`
+	// Raw figures for the app's dashboard and reports screens.
+	OrganizationName    string  `json:"organization_name"`
+	EmployeeCount       int     `json:"employee_count"`       // headcount the organization declared
+	RegisteredEmployees int     `json:"registered_employees"` // active members on the platform
+	TrainingBudget      float64 `json:"training_budget"`      // left to spend
+	ActiveLearners      int     `json:"active_learners"`
+	CompletionRatePct   float64 `json:"completion_rate_pct"`
+	TrainingHours       float64 `json:"training_hours"`
+	Enrollments         int     `json:"enrollments"`
 }
 
 type Employee struct {
