@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log"
 	"net/http"
@@ -76,6 +77,53 @@ func main() {
 		}
 	}
 
+	handler := newHandler(cfg, db)
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       0, // large video uploads
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go func() {
+		log.Printf("AB LEARNING API listening on :%s (env=%s)", cfg.Port, cfg.Env)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
+}
+
+// paymentProvider picks the gateway adapter. Both are test-only: the
+// sandbox makes no network calls and Stripe is refused unless its key is a
+// test-mode key (checked in config.Validate and again here).
+func paymentProvider(cfg config.Config) payments.Provider {
+	if cfg.PaymentProvider != "stripe" {
+		return payments.NewSandboxProvider(cfg.PaymentWebhookSecret)
+	}
+	p, err := payments.NewStripeProvider(payments.StripeConfig{
+		SecretKey: cfg.StripeSecretKey, WebhookSecret: cfg.StripeWebhookSecret,
+		SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL,
+	})
+	if err != nil {
+		log.Fatalf("payments: %v", err)
+	}
+	log.Println("payments: Stripe TEST MODE")
+	return p
+}
+
+// newHandler wires every module onto one mux behind the shared middleware
+// (CORS, rate limit, maintenance/registration gate). Tests build the same
+// handler to check permissions end to end.
+func newHandler(cfg config.Config, db *sql.DB) http.Handler {
 	mux := http.NewServeMux()
 	guard := middleware.Guard{Secret: cfg.JWTSecret}
 	protected := platform.RequireAuth(accessTokenVerifier{secret: cfg.JWTSecret})
@@ -128,44 +176,6 @@ func main() {
 	mux.Handle("GET /uploads/", http.StripPrefix("/uploads/",
 		http.FileServer(instructor.NoListFS{FS: http.Dir(cfg.UploadDir)})))
 
-	srv := &http.Server{
-		Addr: ":" + cfg.Port,
-		Handler: middleware.Common(cfg.CORSAllowOrigin, platform.RateLimit(cfg.RateLimitRequests, time.Duration(cfg.RateLimitWindowSec)*time.Second)(
-			settings.Gate(settingsSvc, accessTokenVerifier{secret: cfg.JWTSecret})(mux))),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       0, // large video uploads
-		IdleTimeout:       60 * time.Second,
-	}
-
-	go func() {
-		log.Printf("AB LEARNING API listening on :%s (env=%s)", cfg.Port, cfg.Env)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatal(err)
-		}
-	}()
-
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
-	<-stop
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(ctx)
-}
-
-// paymentProvider picks the gateway adapter. Both are test-only: the
-// sandbox makes no network calls and Stripe is refused unless its key is a
-// test-mode key (checked in config.Validate and again here).
-func paymentProvider(cfg config.Config) payments.Provider {
-	if cfg.PaymentProvider != "stripe" {
-		return payments.NewSandboxProvider(cfg.PaymentWebhookSecret)
-	}
-	p, err := payments.NewStripeProvider(payments.StripeConfig{
-		SecretKey: cfg.StripeSecretKey, WebhookSecret: cfg.StripeWebhookSecret,
-		SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL,
-	})
-	if err != nil {
-		log.Fatalf("payments: %v", err)
-	}
-	log.Println("payments: Stripe TEST MODE")
-	return p
+	return middleware.Common(cfg.CORSAllowOrigin, platform.RateLimit(cfg.RateLimitRequests, time.Duration(cfg.RateLimitWindowSec)*time.Second)(
+		settings.Gate(settingsSvc, accessTokenVerifier{secret: cfg.JWTSecret})(mux)))
 }
