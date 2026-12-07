@@ -3,6 +3,7 @@ package quiz
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -395,5 +396,52 @@ func wantStatus(t *testing.T, err error, want int) {
 	}
 	if appErr.Status != want {
 		t.Fatalf("expected status %d, got %d (%s)", want, appErr.Status, appErr.Code)
+	}
+}
+
+// ---- Quiz lessons ----
+
+type fakeCompleter struct{ calls []string }
+
+func (f *fakeCompleter) CompleteQuizLesson(_ context.Context, userID, lessonID int64) error {
+	f.calls = append(f.calls, strings.Join([]string{itoa(userID), itoa(lessonID)}, ":"))
+	return nil
+}
+
+func itoa(v int64) string { return strconv.FormatInt(v, 10) }
+
+// Passing a lesson quiz completes the lesson (it has no video to watch);
+// failing it, or passing a course-level quiz, does not.
+func TestPassingALessonQuizCompletesTheLesson(t *testing.T) {
+	store := newFakeStore()
+	quiz, questions := twoQuestionQuiz()
+	lesson := int64(55)
+	quiz.LessonID = &lesson
+	store.addQuiz(quiz, questions...)
+	done := &fakeCompleter{}
+	service := NewService(store, nil).WithLessonCompleter(done)
+	ctx := context.Background()
+
+	if _, err := service.Submit(ctx, 7, 1, map[string]string{"100": "b", "101": "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(done.calls) != 0 {
+		t.Fatalf("a failed attempt completed the lesson: %v", done.calls)
+	}
+	if _, err := service.Submit(ctx, 7, 1, map[string]string{"100": "a", "101": "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(done.calls) != 1 || done.calls[0] != "7:55" {
+		t.Fatalf("passing did not complete lesson 55 for user 7: %v", done.calls)
+	}
+
+	courseQuiz, qs := twoQuestionQuiz()
+	courseQuiz.ID = 2
+	store.addQuiz(courseQuiz, qs...)
+	if _, err := service.Submit(ctx, 7, 2, map[string]string{"100": "a", "101": "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(done.calls) != 1 {
+		t.Fatalf("a course-level quiz must not complete a lesson: %v", done.calls)
 	}
 }

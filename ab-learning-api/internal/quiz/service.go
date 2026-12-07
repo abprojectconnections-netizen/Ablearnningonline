@@ -3,6 +3,7 @@ package quiz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -28,14 +29,28 @@ type EnrollmentChecker interface {
 	IsEnrolled(ctx context.Context, userID, courseID int64) (bool, error)
 }
 
+// LessonCompleter marks a quiz lesson done when its quiz is passed (the
+// learning domain implements it). Quiz lessons have no video, so passing
+// the quiz is the only way they count towards course progress.
+type LessonCompleter interface {
+	CompleteQuizLesson(ctx context.Context, userID, lessonID int64) error
+}
+
 // Service grades quiz submissions and keeps the attempt history.
 type Service struct {
 	store       Store
 	enrollments EnrollmentChecker
+	lessons     LessonCompleter
 }
 
 func NewService(store Store, enrollments EnrollmentChecker) *Service {
 	return &Service{store: store, enrollments: enrollments}
+}
+
+// WithLessonCompleter makes a passed lesson quiz complete its lesson.
+func (s *Service) WithLessonCompleter(c LessonCompleter) *Service {
+	s.lessons = c
+	return s
 }
 
 // GetQuiz implements GET /quizzes/{id}. The returned questions carry no
@@ -150,6 +165,11 @@ func (s *Service) Submit(ctx context.Context, userID, quizID int64, answers map[
 	attemptID, err := s.store.SaveAttempt(ctx, quiz.ID, userID, answers, scorePct, passed, breakdown)
 	if err != nil {
 		return AttemptResultResponse{}, err
+	}
+	if passed && quiz.LessonID != nil && s.lessons != nil {
+		if err := s.lessons.CompleteQuizLesson(ctx, userID, *quiz.LessonID); err != nil {
+			return AttemptResultResponse{}, fmt.Errorf("complete quiz lesson: %w", err)
+		}
 	}
 
 	return AttemptResultResponse{

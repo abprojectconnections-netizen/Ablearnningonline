@@ -242,6 +242,34 @@ func (s *Service) SaveLessonProgress(ctx context.Context, userID, lessonID int64
 	return result, nil
 }
 
+// CompleteQuizLesson marks a quiz lesson completed after the learner passed
+// its quiz, then updates course progress and issues the certificate when
+// the course is finished. Quiz lessons have no video, so the
+// "zero seconds watched" guard in SaveLessonProgress does not apply.
+func (s *Service) CompleteQuizLesson(ctx context.Context, userID, lessonID int64) error {
+	lesson, err := s.store.FindLesson(ctx, lessonID)
+	if err != nil {
+		return err
+	}
+	enrollment, err := s.store.FindEnrollmentByUserAndCourse(ctx, userID, lesson.CourseID)
+	if err != nil {
+		return err
+	}
+	if err := s.store.SaveLessonProgress(ctx, enrollment.ID, lessonID, 0, LessonCompleted); err != nil {
+		return err
+	}
+	updated, err := s.recomputeProgress(ctx, enrollment, lessonID)
+	if err != nil {
+		return err
+	}
+	if updated.Status == StatusCompleted && s.certs != nil {
+		if _, err := s.certs.IssueForEnrollment(ctx, enrollment.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // recomputeProgress derives the enrollment percentage from completed
 // lessons rather than trusting anything the client sent.
 func (s *Service) recomputeProgress(ctx context.Context, enrollment Enrollment, lastLessonID int64) (Enrollment, error) {

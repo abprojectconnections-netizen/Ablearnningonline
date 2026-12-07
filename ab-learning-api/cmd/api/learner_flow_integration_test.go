@@ -106,8 +106,9 @@ func TestLearnerJourneyAgainstMySQL(t *testing.T) {
 	must(http.StatusOK, "GET", fmt.Sprintf("/api/v1/courses/%d", courseID), nil, nil)
 	var sections []struct {
 		Lessons []struct {
-			ID              int64 `json:"id"`
-			DurationSeconds int   `json:"duration_seconds"`
+			ID              int64  `json:"id"`
+			Type            string `json:"type"`
+			DurationSeconds int    `json:"duration_seconds"`
 		} `json:"lessons"`
 	}
 	must(http.StatusOK, "GET", fmt.Sprintf("/api/v1/courses/%d/curriculum", courseID), nil, &sections)
@@ -148,6 +149,32 @@ func TestLearnerJourneyAgainstMySQL(t *testing.T) {
 		for _, l := range s.Lessons {
 			lessons++
 			must(http.StatusOK, "GET", fmt.Sprintf("/api/v1/lessons/%d", l.ID), nil, nil)
+			if l.Type == "quiz" {
+				// A quiz lesson is completed by passing its quiz.
+				var quiz struct {
+					ID        int64 `json:"id"`
+					Questions []struct {
+						ID int64 `json:"id"`
+					} `json:"questions"`
+				}
+				must(http.StatusOK, "GET", fmt.Sprintf("/api/v1/lessons/%d/quiz", l.ID), nil, &quiz)
+				answers := map[string]string{}
+				for _, q := range quiz.Questions {
+					var correct string
+					if err := db.QueryRow(`SELECT correct_choice FROM quiz_questions WHERE id = ?`, q.ID).Scan(&correct); err != nil {
+						t.Fatal(err)
+					}
+					answers[fmt.Sprint(q.ID)] = correct
+				}
+				var result struct {
+					Passed bool `json:"passed"`
+				}
+				must(http.StatusOK, "POST", fmt.Sprintf("/api/v1/quizzes/%d/submit", quiz.ID), map[string]any{"answers": answers}, &result)
+				if !result.Passed {
+					t.Fatalf("all-correct answers did not pass quiz %d", quiz.ID)
+				}
+				continue
+			}
 			if got, raw := do("POST", fmt.Sprintf("/api/v1/lessons/%d/progress", l.ID), map[string]any{
 				"watched_seconds": l.DurationSeconds, "status": "completed",
 			}); got != http.StatusOK && got != http.StatusCreated {
