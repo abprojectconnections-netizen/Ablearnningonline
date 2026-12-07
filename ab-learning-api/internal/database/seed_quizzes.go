@@ -49,12 +49,12 @@ func SeedDevQuizzes(db *sql.DB) error {
 	for rows.Next() {
 		var t target
 		if err := rows.Scan(&t.lessonID, &t.courseID, &t.title); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		targets = append(targets, t)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}

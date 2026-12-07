@@ -124,7 +124,7 @@ func main() {
 	employer.Register(mux, guard, db)
 
 	// Uploaded media (Phase 3 local storage; Phase 4 moves to a video CDN).
-	_ = os.MkdirAll(cfg.UploadDir, 0o755)
+	_ = os.MkdirAll(cfg.UploadDir, 0o750)
 	mux.Handle("GET /uploads/", http.StripPrefix("/uploads/",
 		http.FileServer(instructor.NoListFS{FS: http.Dir(cfg.UploadDir)})))
 

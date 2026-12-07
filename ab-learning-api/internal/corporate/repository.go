@@ -219,7 +219,7 @@ func (r *Repository) ListPaths(ctx context.Context, orgID int64) ([]LearningPath
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows.Close()
+	_ = rows.Close()
 	for i := range out {
 		cr, err := r.db.QueryContext(ctx, `SELECT c.id, c.title FROM learning_path_courses lpc
 			JOIN courses c ON c.id = lpc.course_id WHERE lpc.learning_path_id = ? ORDER BY lpc.id`, out[i].ID)
@@ -229,12 +229,12 @@ func (r *Repository) ListPaths(ctx context.Context, orgID int64) ([]LearningPath
 		for cr.Next() {
 			var pc PathCourse
 			if err := cr.Scan(&pc.ID, &pc.Title); err != nil {
-				cr.Close()
+				_ = cr.Close()
 				return nil, err
 			}
 			out[i].Courses = append(out[i].Courses, pc)
 		}
-		cr.Close()
+		_ = cr.Close()
 	}
 	return out, nil
 }

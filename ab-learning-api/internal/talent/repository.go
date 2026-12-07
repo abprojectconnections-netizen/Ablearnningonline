@@ -52,6 +52,7 @@ func (r *Repository) Search(ctx context.Context, employerID int64, q Query) ([]C
 		where = append(where, "sl.user_id IS NOT NULL")
 	}
 	args = append(args, q.Limit+1, q.Offset)
+	// #nosec G202 -- only the fixed conditions above are joined; every value is bound with ?
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT u.id, COALESCE(p.first_name, ''), COALESCE(p.last_name, ''),
 		       COALESCE(pf.headline, ''), COALESCE(pf.summary, ''), sl.user_id IS NOT NULL,

@@ -75,21 +75,27 @@ func (u Uploader) Save(w http.ResponseWriter, r *http.Request, which string) (Up
 			return UploadResult{}, http.StatusUnsupportedMediaType, fmt.Errorf("%w (%s)", errBadType, ctype)
 		}
 		dir := filepath.Join(u.Dir, k.folder)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return UploadResult{}, http.StatusInternalServerError, errors.New("storage unavailable")
 		}
+		// os.Root confines every file operation to the upload folder, so no
+		// name can ever write outside it. The name is random anyway.
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			return UploadResult{}, http.StatusInternalServerError, errors.New("storage unavailable")
+		}
+		defer func() { _ = root.Close() }()
 		rnd := make([]byte, 12)
 		_, _ = rand.Read(rnd)
 		name := hex.EncodeToString(rnd) + ext
-		path := filepath.Join(dir, name)
-		f, err := os.Create(path)
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
 		if err != nil {
 			return UploadResult{}, http.StatusInternalServerError, errors.New("storage unavailable")
 		}
 		size, copyErr := io.Copy(f, io.MultiReader(bytes.NewReader(head), io.LimitReader(part, k.max-int64(len(head))+1)))
 		_ = f.Close()
 		if copyErr != nil || size > k.max {
-			_ = os.Remove(path)
+			_ = root.Remove(name)
 			return UploadResult{}, http.StatusRequestEntityTooLarge, fmt.Errorf("file too large (max %d MB)", k.max>>20)
 		}
 		return UploadResult{

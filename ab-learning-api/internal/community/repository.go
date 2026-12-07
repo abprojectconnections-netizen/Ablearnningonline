@@ -96,19 +96,19 @@ func (r *SQLRepository) SetLike(ctx context.Context, userID, postID int64, liked
 	}
 
 	var res sql.Result
-	var delta string
+	var countSQL string
 	if liked {
 		res, err = tx.ExecContext(ctx, `INSERT IGNORE INTO likes (post_id, user_id) VALUES (?, ?)`, postID, userID)
-		delta = "like_count + 1"
+		countSQL = `UPDATE community_posts SET like_count = like_count + 1 WHERE id = ?`
 	} else {
 		res, err = tx.ExecContext(ctx, `DELETE FROM likes WHERE post_id = ? AND user_id = ?`, postID, userID)
-		delta = "GREATEST(like_count, 1) - 1"
+		countSQL = `UPDATE community_posts SET like_count = GREATEST(like_count, 1) - 1 WHERE id = ?`
 	}
 	if err != nil {
 		return fmt.Errorf("set like: %w", err)
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		if _, err := tx.ExecContext(ctx, `UPDATE community_posts SET like_count = `+delta+` WHERE id = ?`, postID); err != nil {
+		if _, err := tx.ExecContext(ctx, countSQL, postID); err != nil {
 			return fmt.Errorf("update like count: %w", err)
 		}
 	}

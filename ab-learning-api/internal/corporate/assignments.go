@@ -48,12 +48,12 @@ func (r *Repository) Assign(ctx context.Context, orgID, actorID, pathID int64, o
 	for rows.Next() {
 		var c course
 		if err := rows.Scan(&c.id, &c.price); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return res, err
 		}
 		courses = append(courses, c)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if len(courses) == 0 {
 		return res, ValidationError{"this learning path has no published courses"}
 	}
@@ -224,7 +224,7 @@ func (r *Repository) MyPaths(ctx context.Context, userID int64) ([]MyPath, error
 		var p MyPath
 		var dl sql.NullString
 		if err := rows.Scan(&p.ID, &p.Name, &p.Goal, &dl, &p.Organization); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		if dl.Valid {
@@ -233,7 +233,7 @@ func (r *Repository) MyPaths(ctx context.Context, userID int64) ([]MyPath, error
 		p.Courses = []MyPathCourse{}
 		out = append(out, p)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
@@ -249,13 +249,13 @@ func (r *Repository) MyPaths(ctx context.Context, userID int64) ([]MyPath, error
 		for cr.Next() {
 			var c MyPathCourse
 			if err := cr.Scan(&c.ID, &c.Title, &c.ProgressPct, &c.Completed); err != nil {
-				cr.Close()
+				_ = cr.Close()
 				return nil, err
 			}
 			sum += c.ProgressPct
 			out[i].Courses = append(out[i].Courses, c)
 		}
-		cr.Close()
+		_ = cr.Close()
 		if n := len(out[i].Courses); n > 0 {
 			out[i].ProgressPct = math.Round(sum/float64(n)*10) / 10
 		}

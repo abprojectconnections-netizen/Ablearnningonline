@@ -142,7 +142,7 @@ func (r *Repository) ListUsers(f UserFilter) ([]User, error) {
 		args = append(args, l, l, l)
 	}
 	args = append(args, f.Limit, f.Offset)
-	rows, err := r.db.Query(`SELECT `+userCols+userFrom+` WHERE `+strings.Join(where, " AND ")+` ORDER BY u.id DESC LIMIT ? OFFSET ?`, args...)
+	rows, err := r.db.Query(`SELECT `+userCols+userFrom+` WHERE `+strings.Join(where, " AND ")+` ORDER BY u.id DESC LIMIT ? OFFSET ?`, args...) // #nosec G202 -- only fixed SQL fragments are joined; every value is bound with ?
 	if err != nil {
 		return nil, err
 	}

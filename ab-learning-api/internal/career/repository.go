@@ -48,12 +48,12 @@ func (r *Repository) Paths(ctx context.Context) ([]Path, error) {
 	for rows.Next() {
 		var p Path
 		if err := rows.Scan(&p.ID, &p.Title, &p.Description); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, p)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (r *Repository) UserSkills(ctx context.Context, userID int64) (map[string]b
 	for rows.Next() {
 		var raw []byte
 		if err := rows.Scan(&raw); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		var tags []string
@@ -99,7 +99,7 @@ func (r *Repository) UserSkills(ctx context.Context, userID int64) (map[string]b
 			}
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	rows, err = r.db.QueryContext(ctx, `SELECT skill_breakdown FROM quiz_attempts
 		WHERE user_id = ? AND skill_breakdown IS NOT NULL`, userID)

@@ -86,12 +86,12 @@ func (r *Repository) Run(ctx context.Context, adminID int64, start, end time.Tim
 	for rows.Next() {
 		var e Earning
 		if err := rows.Scan(&e.InstructorID, &e.UserID, &e.Gross); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return res, err
 		}
 		earnings = append(earnings, e)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return res, err
 	}

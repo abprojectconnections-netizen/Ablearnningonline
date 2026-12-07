@@ -35,7 +35,7 @@ func isDuplicate(err error) bool {
 
 func (r *SQLRepository) CoursesForSale(ctx context.Context, ids []int64) ([]CourseLine, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, title, price, discount_price, status FROM courses WHERE id IN (`+placeholders(len(ids))+`)`,
+		`SELECT id, title, price, discount_price, status FROM courses WHERE id IN (`+placeholders(len(ids))+`)`, // #nosec G202 -- only fixed SQL fragments are joined; every value is bound with ?
 		int64Args(ids)...)
 	if err != nil {
 		return nil, fmt.Errorf("load courses: %w", err)
@@ -61,7 +61,7 @@ func (r *SQLRepository) CoursesForSale(ctx context.Context, ids []int64) ([]Cour
 func (r *SQLRepository) OwnedCourses(ctx context.Context, userID int64, ids []int64) ([]int64, error) {
 	args := append([]any{userID}, int64Args(ids)...)
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT course_id FROM enrollments WHERE user_id = ? AND course_id IN (`+placeholders(len(ids))+`)`, args...)
+		`SELECT course_id FROM enrollments WHERE user_id = ? AND course_id IN (`+placeholders(len(ids))+`)`, args...) // #nosec G202 -- only fixed SQL fragments are joined; every value is bound with ?
 	if err != nil {
 		return nil, fmt.Errorf("load enrollments: %w", err)
 	}

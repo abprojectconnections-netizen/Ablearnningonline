@@ -35,7 +35,7 @@ jobs:
         # v2: golangci-lint v1 cannot analyse code built with Go 1.26.
         uses: golangci/golangci-lint-action@v8
         with:
-          version: latest
+          version: v2.15.0
           working-directory: ab-learning-api
 
       - name: Run tests with coverage
@@ -119,11 +119,11 @@ jobs:
           go-version: '1.26.x'
       - name: govulncheck (known vulnerabilities in code paths we call)
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           "$(go env GOPATH)/bin/govulncheck" ./...
       - name: gosec (insecure code patterns)
         run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
           "$(go env GOPATH)/bin/gosec" -exclude-generated -exclude-dir=vendor ./...
 
   local-stack:

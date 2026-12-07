@@ -81,7 +81,7 @@ func Migrate(dsn, dir string) error {
 		if exists > 0 {
 			continue
 		}
-		body, err := os.ReadFile(f)
+		body, err := os.ReadFile(f) // #nosec G304 -- f comes from globbing the server-configured migrations directory
 		if err != nil {
 			return err
 		}
