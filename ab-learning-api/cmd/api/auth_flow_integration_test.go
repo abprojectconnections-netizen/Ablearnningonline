@@ -16,8 +16,9 @@ import (
 func TestAccountSecurityJourneyAgainstMySQL(t *testing.T) {
 	a := newHarness(t)
 	var logs bytes.Buffer
+	previous := log.Writer()
 	log.SetOutput(&logs)
-	t.Cleanup(func() { log.SetOutput(nil) })
+	t.Cleanup(func() { log.SetOutput(previous) })
 
 	email := fmt.Sprintf("security-%d@example.test", time.Now().UnixNano())
 	var user struct {
