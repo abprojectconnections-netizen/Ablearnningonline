@@ -119,11 +119,11 @@ jobs:
           go-version: '1.26.x'
       - name: govulncheck (known vulnerabilities in code paths we call)
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          go install golang.org/x/vuln/cmd/govulncheck@latest
           "$(go env GOPATH)/bin/govulncheck" ./...
       - name: gosec (insecure code patterns)
         run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@v2.21.4
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
           "$(go env GOPATH)/bin/gosec" -exclude-generated -exclude-dir=vendor ./...
 
   local-stack:

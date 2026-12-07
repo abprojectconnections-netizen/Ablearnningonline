@@ -1,0 +1,12 @@
+# golangci-lint v2 configuration.
+#
+# Defaults stay on (errcheck, govet, ineffassign, staticcheck, unused).
+# "std-error-handling" is the v2 name for what golangci-lint v1 excluded by
+# default (unchecked Close/Flush/os.Setenv-style errors), so moving from
+# v1.64 to v2 keeps the same strictness instead of changing it silently.
+version: "2"
+
+linters:
+  exclusions:
+    presets:
+      - std-error-handling
