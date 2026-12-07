@@ -181,8 +181,7 @@ void main() {
       expect((t.adapter.last.data as Map).containsKey('phone'), isFalse);
     });
 
-    test('verifyOtp, forgot and reset password hit the right paths',
-        () async {
+    test('verifyOtp, forgot and reset password hit the right paths', () async {
       final t = _setup((_) => _json('{}'));
       await t.repo.verifyOtp(userId: 3, code: '123456');
       expect(t.adapter.last.path, '/auth/verify-otp');
