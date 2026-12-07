@@ -228,12 +228,13 @@ func (r *Repository) FindLesson(ctx context.Context, lessonID int64) (Lesson, er
 	var videoURL sql.NullString
 	err := r.db.QueryRowContext(ctx, `
 		SELECT l.id, l.section_id, s.course_id, s.title, l.title, l.type,
-		       l.video_url, l.duration_seconds, l.sort_order, l.is_preview
+		       l.video_url, l.duration_seconds, l.sort_order, l.is_preview,
+		       EXISTS (SELECT 1 FROM quizzes q WHERE q.lesson_id = l.id)
 		FROM lessons l
 		JOIN course_sections s ON s.id = l.section_id
 		WHERE l.id = ?
 	`, lessonID).Scan(&l.ID, &l.SectionID, &l.CourseID, &l.SectionTitle, &l.Title,
-		&l.Type, &videoURL, &l.DurationSeconds, &l.SortOrder, &l.IsPreview)
+		&l.Type, &videoURL, &l.DurationSeconds, &l.SortOrder, &l.IsPreview, &l.HasQuiz)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Lesson{}, ErrLessonNotFound
 	}

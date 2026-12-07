@@ -75,6 +75,8 @@ type Lesson struct {
 	DurationSeconds int
 	SortOrder       int
 	IsPreview       bool
+	// HasQuiz: a quiz is attached (quiz lessons are completed by passing it).
+	HasQuiz bool
 }
 
 // LessonProgress mirrors a row in `lesson_progress`.

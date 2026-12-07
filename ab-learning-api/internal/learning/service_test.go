@@ -501,3 +501,25 @@ func TestListMyCoursesIsScopedToTheCaller(t *testing.T) {
 		t.Fatalf("expected course 1, got %d", mine[0].ID)
 	}
 }
+
+func TestCanMarkCompletedDependsOnLessonType(t *testing.T) {
+	cases := []struct {
+		lesson  Lesson
+		watched int
+		want    bool
+	}{
+		{Lesson{Type: "video"}, 0, false},
+		{Lesson{Type: "video"}, 30, true},
+		{Lesson{Type: ""}, 0, false}, // unknown type is treated like video
+		{Lesson{Type: "article"}, 0, true},
+		{Lesson{Type: "project"}, 0, true},
+		{Lesson{Type: "quiz", HasQuiz: true}, 999, false}, // pass the quiz instead
+		{Lesson{Type: "quiz", HasQuiz: false}, 0, true},  // nothing to pass yet
+	}
+	for _, c := range cases {
+		if got := canMarkCompleted(c.lesson, c.watched); got != c.want {
+			t.Errorf("%s (quiz attached %v), %ds watched: got %v, want %v",
+				c.lesson.Type, c.lesson.HasQuiz, c.watched, got, c.want)
+		}
+	}
+}

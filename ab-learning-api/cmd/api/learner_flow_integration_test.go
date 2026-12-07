@@ -33,8 +33,12 @@ func TestLearnerJourneyAgainstMySQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	// Same seed as the dev server (SEED_DEV): demo data plus lesson quizzes.
 	if err := database.SeedDev(db); err != nil {
 		t.Fatalf("seed: %v", err)
+	}
+	if err := database.SeedDevQuizzes(db); err != nil {
+		t.Fatalf("seed quizzes: %v", err)
 	}
 	handler := newHandler(config.Config{
 		Env: "test", JWTSecret: "journey-test-secret-0123456789abcd", UploadDir: t.TempDir(), MaxVideoMB: 10,

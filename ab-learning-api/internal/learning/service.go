@@ -186,18 +186,15 @@ func (s *Service) SaveLessonProgress(ctx context.Context, userID, lessonID int64
 	if status != LessonInProgress && status != LessonCompleted {
 		return LessonProgressResult{}, platform.ErrValidation("status must be 'in_progress' or 'completed'")
 	}
-	// A lesson with zero seconds watched that claims to be completed is
-	// almost always a client bug — reject rather than silently trust it.
-	if status == LessonCompleted && req.WatchedSeconds == 0 {
-		status = LessonInProgress
-	}
-
 	lesson, err := s.store.FindLesson(ctx, lessonID)
 	if errors.Is(err, ErrLessonNotFound) {
 		return LessonProgressResult{}, platform.ErrNotFound("Lesson could not be found.")
 	}
 	if err != nil {
 		return LessonProgressResult{}, err
+	}
+	if status == LessonCompleted && !canMarkCompleted(lesson, req.WatchedSeconds) {
+		status = LessonInProgress
 	}
 
 	enrollment, err := s.store.FindEnrollmentByUserAndCourse(ctx, userID, lesson.CourseID)
@@ -240,6 +237,24 @@ func (s *Service) SaveLessonProgress(ctx context.Context, userID, lessonID int64
 	}
 
 	return result, nil
+}
+
+// canMarkCompleted says whether the client may mark a lesson completed:
+//   - video: only after watching some of it (zero seconds is almost always
+//     a client bug);
+//   - quiz with a quiz attached: never by hand — passing the quiz
+//     completes it (CompleteQuizLesson);
+//   - article, project, or a quiz lesson with no quiz yet: yes, there is
+//     nothing to watch or pass.
+func canMarkCompleted(lesson Lesson, watchedSeconds int) bool {
+	switch lesson.Type {
+	case "quiz":
+		return !lesson.HasQuiz
+	case "article", "project":
+		return true
+	default:
+		return watchedSeconds > 0
+	}
 }
 
 // CompleteQuizLesson marks a quiz lesson completed after the learner passed
