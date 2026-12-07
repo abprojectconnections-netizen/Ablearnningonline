@@ -6,13 +6,24 @@
 # API_BASE_URL is compiled into the app (dart-define), so build one image per
 # environment. CanvasKit is bundled (--no-web-resources-cdn) instead of being
 # loaded from Google's CDN, so the CSP can stay 'self' for scripts.
-FROM ghcr.io/cirruslabs/flutter:3.44.2 AS build
+# Flutter from its official Git tag, pinned to the version CI uses.
+FROM debian:bookworm-slim AS build
+ARG FLUTTER_VERSION=3.44.2
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git curl unzip xz-utils ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd -m builder
+USER builder
+RUN git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git /home/builder/flutter
+ENV PATH=/home/builder/flutter/bin:$PATH
+RUN flutter config --no-analytics --enable-web >/dev/null && flutter precache --web \
+ && mkdir -p /home/builder/src
 ARG API_BASE_URL
 RUN test -n "$API_BASE_URL" || (echo "API_BASE_URL build arg is required" >&2; exit 1)
-WORKDIR /src
-COPY pubspec.yaml pubspec.lock ./
+WORKDIR /home/builder/src
+COPY --chown=builder pubspec.yaml pubspec.lock ./
 RUN flutter pub get
-COPY . .
+COPY --chown=builder . .
 RUN flutter build web --release --no-web-resources-cdn \
       --dart-define=API_BASE_URL="$API_BASE_URL"
 
@@ -20,7 +31,7 @@ RUN flutter build web --release --no-web-resources-cdn \
 FROM nginxinc/nginx-unprivileged:1.28-alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY --from=build /src/build/web /usr/share/nginx/html
+COPY --from=build /home/builder/src/build/web /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
   CMD wget -qO /dev/null http://127.0.0.1:8080/healthz || exit 1
