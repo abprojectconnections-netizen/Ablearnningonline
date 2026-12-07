@@ -6,3 +6,6 @@
 # IDE
 .idea/
 .vscode/
+
+# Database and upload backups (personal data) never go into Git.
+backups/

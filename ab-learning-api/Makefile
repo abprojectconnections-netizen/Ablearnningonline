@@ -1,4 +1,4 @@
-.PHONY: run build test vet fmt up down logs reseed
+.PHONY: run build test vet fmt up down logs reseed backup restore-check
 
 # Local dev: requires a running MySQL (see `make up` for one via Docker) and
 # a .env file (copy .env.example).
@@ -35,3 +35,13 @@ logs:
 reseed:
 	docker compose down -v
 	$(MAKE) up
+
+# --- Backups (docker compose stack) ---
+# Dump + uploads into ./backups (ignored by Git).
+backup:
+	./scripts/db-backup.sh
+
+# Restore into a NEW database and compare row counts with the live one.
+# Never overwrites: pass FILE=backups/<dump>.sql.gz
+restore-check:
+	./scripts/db-restore.sh $(FILE) --verify-against $${MYSQL_DATABASE:-ab_learning}
