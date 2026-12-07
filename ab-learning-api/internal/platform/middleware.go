@@ -27,7 +27,7 @@ func Logging(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		// %q escapes control characters, so a crafted URL cannot forge log lines.
-		log.Printf("%s %q -> %d (%s)", r.Method, r.URL.Path, rec.status, time.Since(start))
+		log.Printf("%s %q -> %d (%s)", r.Method, r.URL.Path, rec.status, time.Since(start)) // #nosec G706 -- %q escapes control characters in the path
 	})
 }
 
