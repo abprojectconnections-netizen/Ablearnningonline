@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-// import 'package:go_router/go_router.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/radius.dart';
@@ -423,21 +423,9 @@ class _CorporateLearningPathsScreenState
   }
 
   void _showPathDetail(Map<String, dynamic> path) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('${path['name'] ?? 'Learning Path'}'),
-        content: Text(
-          '${path['goal'] ?? ''}\n'
-          'คอร์สในเส้นทาง: ${(path['courses'] as List<dynamic>? ?? const []).length}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('ปิด'),
-          ),
-        ],
-      ),
+    context.push(
+      '/corporate/learning-paths/${path['id']}',
+      extra: '${path['name'] ?? 'Learning Path'}',
     );
   }
 
@@ -510,8 +498,8 @@ class _LearningPathCard extends StatelessWidget {
         ),
         subtitle: Text('${courses.length} คอร์ส · ${path['goal'] ?? ''}'),
         trailing: IconButton(
-          tooltip: 'รายละเอียดเส้นทาง',
-          icon: const Icon(Icons.info_outline),
+          tooltip: 'ผู้ได้รับมอบหมาย',
+          icon: const Icon(Icons.groups_outlined),
           onPressed: onDetail,
         ),
       ),

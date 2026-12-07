@@ -10,6 +10,7 @@ import '../../features/admin/presentation/admin_dashboard_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/corporate/presentation/corporate_dashboard_screen.dart';
 import '../../features/corporate/presentation/corporate_workflows.dart';
+import '../../features/corporate/presentation/path_assignments_screen.dart';
 import '../../features/course/presentation/curriculum_screen.dart';
 import '../../features/course/presentation/payment_screen.dart';
 import '../../features/employer/presentation/employer_dashboard_screen.dart';
@@ -320,6 +321,16 @@ class AppRouter {
               '/corporate/learning-paths',
               'Learning Paths',
               const CorporateLearningPathsScreen()),
+          routes: [
+            GoRoute(
+              path: ':id',
+              builder: (context, state) => CorporatePathScreen(
+                pathId: int.tryParse(state.pathParameters['id']!) ?? 0,
+                title: state.extra as String? ?? 'Learning Path',
+                canAssign: CurrentUser.role == AppRole.corpAdmin,
+              ),
+            ),
+          ],
         ),
         GoRoute(
             path: '/corporate/reports',

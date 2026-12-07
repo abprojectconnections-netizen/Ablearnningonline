@@ -11,6 +11,7 @@ import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/app_sidebar.dart';
 import '../../../core/widgets/gradient_course_card.dart';
 import '../../../core/widgets/responsive.dart';
+import '../../corporate/presentation/company_paths_section.dart';
 import 'learn_sample_data.dart';
 
 /// "My Learning" (bottom tab "Learn" / sidebar "My Learning").
@@ -119,6 +120,7 @@ class _LearnScreenState extends State<LearnScreen> {
                   style: AppTypography.base(16, weight: FontWeight.w700),
                 ),
                 const SizedBox(height: 14),
+                const CompanyPathsSection(),
                 if (_stateView() case final view?) view,
                 for (final c in _courses ?? const <EnrolledCourse>[]) ...[
                   AppCard(
@@ -194,6 +196,7 @@ class _LearnScreenState extends State<LearnScreen> {
                       style: AppTypography.base(19, weight: FontWeight.w700),
                     ),
                     const SizedBox(height: 20),
+                    const CompanyPathsSection(),
                     if (_stateView() case final view?) view,
                     CardGrid(
                       columns: 3,

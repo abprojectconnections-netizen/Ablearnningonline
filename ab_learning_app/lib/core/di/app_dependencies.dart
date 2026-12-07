@@ -6,6 +6,7 @@ import '../../features/catalog/data/catalog_repository.dart';
 import '../../features/certificates/data/certificates_repository.dart';
 import '../../features/checkout/data/orders_repository.dart';
 import '../../features/community/data/community_repository.dart';
+import '../../features/corporate/data/assignments_repository.dart';
 import '../../features/employer/data/talent_repository.dart';
 import '../../features/explore/data/explore_repository.dart';
 import '../../features/jobs/data/jobs_repository.dart';
@@ -44,6 +45,7 @@ class AppDependencies {
   static AdminSettingsRepository? _adminSettings;
   static TalentRepository? _talent;
   static PayoutsRepository? _payouts;
+  static AssignmentsRepository? _assignments;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -182,6 +184,14 @@ class AppDependencies {
 
   static set payoutsRepository(PayoutsRepository value) => _payouts = value;
 
+  static AssignmentsRepository get assignmentsRepository =>
+      _assignments ??= ApiConfig.useMockAuth
+          ? const OfflineAssignmentsRepository()
+          : ApiAssignmentsRepository(apiClient);
+
+  static set assignmentsRepository(AssignmentsRepository value) =>
+      _assignments = value;
+
   static void reset() {
     _client = null;
     _auth = null;
@@ -203,5 +213,6 @@ class AppDependencies {
     _adminSettings = null;
     _talent = null;
     _payouts = null;
+    _assignments = null;
   }
 }
