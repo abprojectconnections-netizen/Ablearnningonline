@@ -39,6 +39,9 @@ abstract class AccountRepository {
   /// `POST /auth/forgot-password`.
   Future<void> forgotPassword({required String email});
 
+  /// `POST /auth/reset-password` with the token from the reset e-mail.
+  Future<void> resetPassword({required String token, required String password});
+
   /// `POST /me/preferences`. The API takes a single `goal`, so the first
   /// selected goal is sent.
   Future<void> savePreferences({
@@ -200,6 +203,19 @@ class ApiAccountRepository implements AccountRepository {
   }
 
   @override
+  Future<void> resetPassword({
+    required String token,
+    required String password,
+  }) {
+    return _guard(() async {
+      await _dio.post<Object?>(
+        '/auth/reset-password',
+        data: {'token': token.trim(), 'password': password},
+      );
+    });
+  }
+
+  @override
   Future<void> savePreferences({
     required List<String> interests,
     required String level,
@@ -332,6 +348,13 @@ class MockAccountRepository implements AccountRepository {
 
   @override
   Future<void> forgotPassword({required String email}) => _wait();
+
+  @override
+  Future<void> resetPassword({
+    required String token,
+    required String password,
+  }) =>
+      _wait();
 
   @override
   Future<void> savePreferences({

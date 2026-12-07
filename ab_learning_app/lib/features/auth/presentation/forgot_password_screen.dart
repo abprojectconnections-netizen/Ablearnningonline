@@ -105,6 +105,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 onPressed: () => context.go('/login'),
                 expand: true,
               ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => context.push('/reset-password'),
+                child: const Text('มีรหัสจากอีเมลแล้ว? ตั้งรหัสผ่านใหม่'),
+              ),
             ],
           );
         }

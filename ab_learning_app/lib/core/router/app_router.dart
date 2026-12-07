@@ -24,6 +24,7 @@ import '../../features/admin/presentation/admin_workflows.dart';
 import '../../features/quiz/presentation/quiz_result_screen.dart';
 import '../../features/quiz/presentation/quiz_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
+import '../../features/auth/presentation/reset_password_screen.dart';
 import '../../features/auth/presentation/hifi_login_screen.dart';
 import '../../features/auth/presentation/hifi_register_screen.dart';
 import '../../features/auth/presentation/hifi_splash_screen.dart';
@@ -100,6 +101,12 @@ class AppRouter {
         GoRoute(
           path: '/forgot-password',
           builder: (context, state) => const ForgotPasswordScreen(),
+        ),
+        GoRoute(
+          path: '/reset-password',
+          builder: (context, state) => ResetPasswordScreen(
+            token: state.queryParameters['token'],
+          ),
         ),
 
         // Old links to My Learning open the API-backed Learn tab.

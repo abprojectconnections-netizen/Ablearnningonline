@@ -181,7 +181,8 @@ void main() {
       expect((t.adapter.last.data as Map).containsKey('phone'), isFalse);
     });
 
-    test('verifyOtp and forgotPassword hit the right paths', () async {
+    test('verifyOtp, forgot and reset password hit the right paths',
+        () async {
       final t = _setup((_) => _json('{}'));
       await t.repo.verifyOtp(userId: 3, code: '123456');
       expect(t.adapter.last.path, '/auth/verify-otp');
@@ -190,6 +191,10 @@ void main() {
       await t.repo.forgotPassword(email: ' a@b.c ');
       expect(t.adapter.last.path, '/auth/forgot-password');
       expect((t.adapter.last.data as Map)['email'], 'a@b.c');
+
+      await t.repo.resetPassword(token: ' abc ', password: 'new-pass-1');
+      expect(t.adapter.last.path, '/auth/reset-password');
+      expect(t.adapter.last.data, {'token': 'abc', 'password': 'new-pass-1'});
     });
 
     test('authenticated calls carry the bearer token', () async {
