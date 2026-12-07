@@ -53,8 +53,8 @@ void main() {
     await t.enterText(fields.at(1), 'Password123!');
     await tapWhenVisible(t, find.text('Log in'));
 
-    // Home shows the learner's real enrollment from the API.
-    await waitFor(t, find.textContaining('Flutter for Beginners'));
+    // Home shows recommendations from the API (not the built-in sample).
+    await waitFor(t, find.text('Data Storytelling with SQL'));
 
     // Explore → search → open a course the learner does not own yet.
     await tapWhenVisible(t, find.text('Explore'));
