@@ -3,6 +3,7 @@ package corporate
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -116,3 +117,48 @@ func (s *Service) CreatePath(ctx context.Context, userID int64, in CreatePathInp
 }
 
 func IsValidation(err error) bool { var v ValidationError; return errors.As(err, &v) }
+
+// MaxAssignBatch caps how many employees one request may assign.
+const MaxAssignBatch = 200
+
+func (s *Service) Assign(ctx context.Context, userID, pathID int64, in AssignInput) (AssignResult, error) {
+	org, err := s.org(ctx, userID)
+	if err != nil {
+		return AssignResult{}, err
+	}
+	seen := map[int64]bool{}
+	ids := []int64{}
+	for _, id := range in.OrgUserIDs {
+		if id <= 0 {
+			return AssignResult{}, ValidationError{"organization_user_ids must be positive ids"}
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 || len(ids) > MaxAssignBatch {
+		return AssignResult{}, ValidationError{fmt.Sprintf("choose 1-%d employees", MaxAssignBatch)}
+	}
+	return s.repo.Assign(ctx, org, userID, pathID, ids)
+}
+
+func (s *Service) Assignments(ctx context.Context, userID, pathID int64) ([]Assignment, error) {
+	org, err := s.org(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.Assignments(ctx, org, pathID)
+}
+
+func (s *Service) Unassign(ctx context.Context, userID, pathID, orgUserID int64) error {
+	org, err := s.org(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.repo.Unassign(ctx, org, userID, pathID, orgUserID)
+}
+
+func (s *Service) MyPaths(ctx context.Context, userID int64) ([]MyPath, error) {
+	return s.repo.MyPaths(ctx, userID)
+}

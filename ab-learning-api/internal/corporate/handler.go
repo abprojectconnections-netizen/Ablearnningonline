@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 
 	"github.com/ablearning/api/internal/httpx"
 	"github.com/ablearning/api/internal/middleware"
@@ -26,6 +27,12 @@ func Register(mux *http.ServeMux, guard middleware.Guard, svc *Service) {
 	mux.Handle("PUT /api/v1/corporate/employees/{id}", write(h.updateEmployee))
 	mux.Handle("GET /api/v1/corporate/learning-paths", read(h.paths))
 	mux.Handle("POST /api/v1/corporate/learning-paths", write(h.createPath))
+	// Assigning spends the training budget, so only the org admin may do it.
+	mux.Handle("GET /api/v1/corporate/learning-paths/{id}/assignments", read(h.assignments))
+	mux.Handle("POST /api/v1/corporate/learning-paths/{id}/assignments", write(h.assign))
+	mux.Handle("DELETE /api/v1/corporate/learning-paths/{id}/assignments/{orgUserId}", write(h.unassign))
+	// Any signed-in learner: the paths their organization assigned to them.
+	mux.Handle("GET /api/v1/me/learning-paths", guard.Require(h.myPaths))
 }
 
 func uid(r *http.Request) int64 { p, _ := middleware.PrincipalFrom(r.Context()); return p.UserID }
@@ -36,6 +43,8 @@ func fail(w http.ResponseWriter, err error) {
 		httpx.Error(w, http.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, "not found")
+	case errors.As(err, new(BudgetError)):
+		httpx.Error(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrConflict):
 		httpx.Error(w, http.StatusConflict, "user already belongs to an organization")
 	default:
@@ -121,4 +130,69 @@ func (h *Handler) createPath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+func pathParam(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil || id <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid "+name)
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *Handler) assignments(w http.ResponseWriter, r *http.Request) {
+	pathID, ok := pathParam(w, r, "id")
+	if !ok {
+		return
+	}
+	out, err := h.svc.Assignments(r.Context(), uid(r), pathID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) assign(w http.ResponseWriter, r *http.Request) {
+	pathID, ok := pathParam(w, r, "id")
+	if !ok {
+		return
+	}
+	var in AssignInput
+	if err := httpx.Decode(w, r, &in); err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := h.svc.Assign(r.Context(), uid(r), pathID, in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) unassign(w http.ResponseWriter, r *http.Request) {
+	pathID, ok := pathParam(w, r, "id")
+	if !ok {
+		return
+	}
+	orgUserID, ok := pathParam(w, r, "orgUserId")
+	if !ok {
+		return
+	}
+	if err := h.svc.Unassign(r.Context(), uid(r), pathID, orgUserID); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) myPaths(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.MyPaths(r.Context(), uid(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }

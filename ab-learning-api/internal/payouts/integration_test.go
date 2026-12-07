@@ -66,12 +66,17 @@ func TestPayoutsAgainstMySQL(t *testing.T) {
 			o, grand, payment, paidAt)
 	}
 	// 1000 with a 200 coupon, then 200 refunded: earns 1000 * 0.8 * 0.75 = 600.
+	// With the 400 corporate seat below: 1000 gross, 200 fee, 800 net.
 	paid := order("PO-A", "paid", 1000, 800, "success", "2020-01-15 10:00:00")
 	exec(`INSERT INTO refunds (payment_id, amount, reason, status) VALUES (?, 200, 'partial', 'processed')`, paid)
 	exec(`INSERT INTO refunds (payment_id, amount, reason, status) VALUES (?, 300, 'declined', 'rejected')`, paid)
 	order("PO-B", "refunded", 1000, 1000, "success", "2020-01-16 10:00:00") // fully refunded
 	order("PO-C", "pending", 1000, 1000, "pending", "2020-01-17 10:00:00")  // never paid
 	order("PO-D", "paid", 1000, 1000, "success", "2020-02-01 00:00:00")     // after the period
+	// A corporate seat charged to an organization's budget adds 400.
+	org := exec(`INSERT INTO organizations (name, training_budget) VALUES (?, 0)`, fmt.Sprintf("Payout Org %d", stamp))
+	exec(`INSERT INTO corporate_enrollment_charges (organization_id, user_id, course_id, amount, created_at) VALUES (?, ?, ?, 400, '2020-01-20 09:00:00')`,
+		org, learner, course)
 
 	svc := NewService(NewRepository(db), func(context.Context) int { return 20 })
 	ctx := context.Background()
@@ -89,7 +94,7 @@ func TestPayoutsAgainstMySQL(t *testing.T) {
 		t.Fatalf("no payout for the test instructor: %+v", res)
 	}
 	near := func(a, b float64) bool { return math.Abs(a-b) < 0.005 }
-	if !near(mine.Gross, 600) || !near(mine.PlatformFee, 120) || !near(mine.Net, 480) || mine.Status != "pending" {
+	if !near(mine.Gross, 1000) || !near(mine.PlatformFee, 200) || !near(mine.Net, 800) || mine.Status != "pending" {
 		t.Fatalf("payout = %+v", mine)
 	}
 

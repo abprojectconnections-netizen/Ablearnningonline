@@ -22,24 +22,34 @@ type Repository struct{ db *sql.DB }
 
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
-// earningsSQL allocates every paid order's money to its courses' instructors:
-// each line gets its share of the coupon discount (grand_total / subtotal)
-// and of any partial refund ((amount - refunded) / amount). Fully refunded
-// orders have status 'refunded' and are left out.
+// earningsSQL adds up what each instructor earned in [start, end):
+//   - paid orders: each line gets its share of the coupon discount
+//     (grand_total / subtotal) and of any partial refund
+//     ((amount - refunded) / amount). Fully refunded orders have status
+//     'refunded' and are left out;
+//   - corporate seats charged to an organization's training budget.
 const earningsSQL = `
-SELECT c.instructor_id, i.user_id,
-       SUM(oi.price
-           * (CASE WHEN o.subtotal > 0 THEN o.grand_total / o.subtotal ELSE 0 END)
-           * (CASE WHEN p.amount > 0 THEN (p.amount - COALESCE(rf.refunded, 0)) / p.amount ELSE 0 END)) AS gross
-  FROM orders o
-  JOIN payments p ON p.order_id = o.id AND p.status = 'success'
-  JOIN order_items oi ON oi.order_id = o.id
-  JOIN courses c ON c.id = oi.course_id
-  JOIN instructors i ON i.id = c.instructor_id
-  LEFT JOIN (SELECT payment_id, SUM(amount) AS refunded FROM refunds
-              WHERE status = 'processed' GROUP BY payment_id) rf ON rf.payment_id = p.id
- WHERE o.status = 'paid' AND p.paid_at >= ? AND p.paid_at < ?
- GROUP BY c.instructor_id, i.user_id
+SELECT instructor_id, user_id, SUM(amount) AS gross FROM (
+  SELECT c.instructor_id, i.user_id,
+         oi.price
+         * (CASE WHEN o.subtotal > 0 THEN o.grand_total / o.subtotal ELSE 0 END)
+         * (CASE WHEN p.amount > 0 THEN (p.amount - COALESCE(rf.refunded, 0)) / p.amount ELSE 0 END) AS amount
+    FROM orders o
+    JOIN payments p ON p.order_id = o.id AND p.status = 'success'
+    JOIN order_items oi ON oi.order_id = o.id
+    JOIN courses c ON c.id = oi.course_id
+    JOIN instructors i ON i.id = c.instructor_id
+    LEFT JOIN (SELECT payment_id, SUM(amount) AS refunded FROM refunds
+                WHERE status = 'processed' GROUP BY payment_id) rf ON rf.payment_id = p.id
+   WHERE o.status = 'paid' AND p.paid_at >= ? AND p.paid_at < ?
+  UNION ALL
+  SELECT c.instructor_id, i.user_id, cc.amount
+    FROM corporate_enrollment_charges cc
+    JOIN courses c ON c.id = cc.course_id
+    JOIN instructors i ON i.id = c.instructor_id
+   WHERE cc.created_at >= ? AND cc.created_at < ?
+) earned
+GROUP BY instructor_id, user_id
 HAVING gross > 0`
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
@@ -67,7 +77,8 @@ func (r *Repository) Run(ctx context.Context, adminID int64, start, end time.Tim
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, earningsSQL, start, end.AddDate(0, 0, 1))
+	next := end.AddDate(0, 0, 1)
+	rows, err := tx.QueryContext(ctx, earningsSQL, start, next, start, next)
 	if err != nil {
 		return res, fmt.Errorf("earnings: %w", err)
 	}
