@@ -1,0 +1,65 @@
+// End-to-end: the real app (web build) against the real API and MySQL
+// started by docker compose with SEED_DEV. Run in CI by the "E2E" job:
+//   flutter drive --driver=test_driver/integration_test.dart \
+//     --target=integration_test/learner_journey_test.dart -d web-server
+import 'package:ab_learning_app/app.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+/// Pumps frames until [finder] matches, without waiting for every
+/// animation or request to settle (spinners never settle).
+Future<void> waitFor(
+  WidgetTester t,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('Timed out waiting for $finder');
+}
+
+Future<void> tapWhenVisible(WidgetTester t, Finder finder) async {
+  await waitFor(t, finder);
+  await t.ensureVisible(finder.first);
+  await t.pump();
+  await t.tap(finder.first);
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('seeded learner signs in, finds, buys and starts a course',
+      (t) async {
+    await t.pumpWidget(const App());
+
+    // Splash → onboarding → sign in with the seeded learner.
+    await tapWhenVisible(t, find.text('Skip'));
+    await waitFor(t, find.text('Log in'));
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), 'learner@ablearning.co');
+    await t.enterText(fields.at(1), 'Password123!');
+    await tapWhenVisible(t, find.text('Log in'));
+
+    // Home shows the learner's real enrollment from the API.
+    await waitFor(t, find.textContaining('Flutter for Beginners'));
+
+    // Explore → search → open a course the learner does not own yet.
+    await tapWhenVisible(t, find.text('Explore'));
+    await tapWhenVisible(t, find.byType(TextField));
+    await waitFor(t, find.byType(TextField));
+    await t.enterText(find.byType(TextField).last, 'Go Backend');
+    await tapWhenVisible(t, find.text('Go Backend Essentials'));
+
+    // Buy it in the sandbox and start learning.
+    await tapWhenVisible(t, find.textContaining('ซื้อคอร์สนี้เลย'));
+    await tapWhenVisible(t, find.textContaining('ชำระเงิน ฿'));
+    await waitFor(t, find.text('ชำระเงินสำเร็จ'));
+    await tapWhenVisible(t, find.text('เริ่มเรียนเลย'));
+    await waitFor(t, find.text('Project layout'));
+  });
+}

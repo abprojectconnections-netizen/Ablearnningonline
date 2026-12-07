@@ -181,6 +181,49 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  e2e-web:
+    name: E2E — Flutter web against the Docker stack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start MySQL + API (SEED_DEV demo data)
+        working-directory: ab-learning-api
+        run: docker compose up --build -d
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/v1/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          cache: true
+      - name: Start ChromeDriver
+        run: |
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 > /tmp/chromedriver.log 2>&1 &
+          sleep 2
+      - name: Learner journey (sign in, search, buy, start learning)
+        working-directory: ab_learning_app
+        run: |
+          flutter pub get
+          # Port 56901 is the web origin the API allows by default (WEB_ORIGIN).
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/learner_journey_test.dart \
+            -d web-server --web-port=56901 --browser-name=chrome --headless \
+            --dart-define=API_BASE_URL=http://localhost:8080/api/v1
+      - name: Logs on failure
+        if: failure()
+        run: |
+          (cd ab-learning-api && docker compose logs api | tail -100)
+          tail -50 /tmp/chromedriver.log || true
+      - name: Stop stack
+        if: always()
+        working-directory: ab-learning-api
+        run: docker compose down -v
+
   frontend:
     name: Frontend — Analyze & Test
     runs-on: ubuntu-latest
