@@ -1,3 +1,4 @@
+import '../../features/admin/payouts/payouts_repository.dart';
 import '../../features/auth/data/account_repository.dart';
 import '../../features/admin/settings/admin_settings_repository.dart';
 import '../../features/career/data/career_repository.dart';
@@ -42,6 +43,7 @@ class AppDependencies {
   static CareerRepository? _career;
   static AdminSettingsRepository? _adminSettings;
   static TalentRepository? _talent;
+  static PayoutsRepository? _payouts;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -173,6 +175,13 @@ class AppDependencies {
 
   static set talentRepository(TalentRepository value) => _talent = value;
 
+  static PayoutsRepository get payoutsRepository =>
+      _payouts ??= ApiConfig.useMockAuth
+          ? const OfflinePayoutsRepository()
+          : ApiPayoutsRepository(apiClient);
+
+  static set payoutsRepository(PayoutsRepository value) => _payouts = value;
+
   static void reset() {
     _client = null;
     _auth = null;
@@ -193,5 +202,6 @@ class AppDependencies {
     _career = null;
     _adminSettings = null;
     _talent = null;
+    _payouts = null;
   }
 }

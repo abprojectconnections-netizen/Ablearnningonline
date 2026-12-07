@@ -1,4 +1,5 @@
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
+import 'package:ab_learning_app/features/admin/payouts/payouts_repository.dart';
 import 'package:ab_learning_app/features/auth/data/account_repository.dart';
 import 'package:ab_learning_app/features/admin/settings/admin_settings_repository.dart';
 import 'package:ab_learning_app/features/career/data/career_repository.dart';
@@ -50,6 +51,7 @@ void installMockAuth() {
     AppDependencies.adminSettingsRepository =
         const OfflineAdminSettingsRepository();
     AppDependencies.talentRepository = const OfflineTalentRepository();
+    AppDependencies.payoutsRepository = const OfflinePayoutsRepository();
     AppDependencies.portfolioRepository = const OfflinePortfolioRepository();
   });
   tearDown(AppDependencies.reset);

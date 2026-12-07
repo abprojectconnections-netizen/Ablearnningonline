@@ -200,6 +200,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
     'user.': 'ผู้ใช้',
     'course.': 'คอร์ส',
     'payment.': 'การชำระเงิน',
+    'payout.': 'รายได้ผู้สอน',
   };
 
   String _filter = '';

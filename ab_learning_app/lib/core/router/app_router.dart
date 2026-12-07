@@ -5,6 +5,7 @@ import '../../data/mock/models.dart';
 import '../../data/mock/current_user.dart';
 import '../di/providers.dart';
 import '../network/api_client.dart';
+import '../../features/admin/payouts/admin_payouts_screen.dart';
 import '../../features/admin/presentation/admin_dashboard_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/corporate/presentation/corporate_dashboard_screen.dart';
@@ -379,6 +380,11 @@ class AppRouter {
           path: '/admin/settings',
           builder: (context, state) => _rolePage(AppRole.admin,
               '/admin/settings', 'Settings', const AdminSettingsScreen()),
+        ),
+        GoRoute(
+          path: '/admin/payouts',
+          builder: (context, state) => _rolePage(AppRole.admin,
+              '/admin/payouts', 'Payouts', const AdminPayoutsScreen()),
         ),
         GoRoute(
           path: '/admin/audit',

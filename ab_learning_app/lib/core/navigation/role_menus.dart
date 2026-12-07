@@ -124,6 +124,7 @@ const List<RoleNavItem> adminMenu = <RoleNavItem>[
       'Course Moderation', Icons.fact_check_rounded, '/admin/moderation'),
   RoleNavItem('Payments', Icons.credit_card_rounded, '/admin/payments'),
   RoleNavItem('Settings', Icons.settings_rounded, '/admin/settings'),
+  RoleNavItem('Payouts', Icons.payments_rounded, '/admin/payouts'),
   RoleNavItem('Audit Log', Icons.history_rounded, '/admin/audit'),
 ];
 
