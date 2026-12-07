@@ -514,7 +514,7 @@ func TestCanMarkCompletedDependsOnLessonType(t *testing.T) {
 		{Lesson{Type: "article"}, 0, true},
 		{Lesson{Type: "project"}, 0, true},
 		{Lesson{Type: "quiz", HasQuiz: true}, 999, false}, // pass the quiz instead
-		{Lesson{Type: "quiz", HasQuiz: false}, 0, true},  // nothing to pass yet
+		{Lesson{Type: "quiz", HasQuiz: false}, 0, true},   // nothing to pass yet
 	}
 	for _, c := range cases {
 		if got := canMarkCompleted(c.lesson, c.watched); got != c.want {

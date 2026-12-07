@@ -10,3 +10,8 @@ linters:
   exclusions:
     presets:
       - std-error-handling
+
+# Fail the lint step when a Go file is not gofmt-formatted.
+formatters:
+  enable:
+    - gofmt
