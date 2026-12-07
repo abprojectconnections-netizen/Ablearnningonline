@@ -19,7 +19,15 @@ Future<void> waitFor(
     await t.pump(const Duration(milliseconds: 200));
     if (finder.evaluate().isNotEmpty) return;
   }
-  throw TestFailure('Timed out waiting for $finder');
+  // Show what was on screen, so a failure in CI can be diagnosed.
+  final texts = find
+      .byType(Text)
+      .evaluate()
+      .map((e) => (e.widget as Text).data ?? '')
+      .where((s) => s.trim().isNotEmpty)
+      .toSet()
+      .join(' | ');
+  throw TestFailure('Timed out waiting for $finder. On screen: $texts');
 }
 
 Future<void> tapWhenVisible(WidgetTester t, Finder finder) async {
