@@ -176,3 +176,35 @@ func TestCorporateErrorsAgainstMySQL(t *testing.T) {
 		{"learner cannot read company data", "GET", "/api/v1/corporate/dashboard", learner, nil, http.StatusForbidden},
 	})
 }
+
+// TestEmployerErrorsAgainstMySQL: validation of jobs and application
+// moves, missing applications, and an employer-role account that has no
+// employer profile yet (404 with a clear message, never a 500).
+func TestEmployerErrorsAgainstMySQL(t *testing.T) {
+	a := newHarness(t)
+	employer := a.tokenFor("employer@ablearning.co", "EMPLOYER")
+	a.must(http.StatusOK, "GET", "/api/v1/employer/top-applicants", employer, nil, nil)
+
+	email := fmt.Sprintf("unlinked-employer-%d@example.test", time.Now().UnixNano())
+	if got, raw := a.call("POST", "/api/v1/auth/register", "", map[string]string{
+		"first_name": "No", "last_name": "Profile", "email": email, "password": "Unlinked-Pass-2026",
+	}); got != http.StatusCreated && got != http.StatusOK {
+		t.Fatalf("register: %d %s", got, raw)
+	}
+	unlinked := a.tokenFor(email, "EMPLOYER")
+
+	a.expect(t, []expectRow{
+		{"title too short", "POST", "/api/v1/employer/jobs", employer, map[string]string{"title": "Go"}, http.StatusBadRequest},
+		{"location too long", "POST", "/api/v1/employer/jobs", employer, map[string]string{"title": "Go dev", "location": strings.Repeat("x", 151)}, http.StatusBadRequest},
+		{"job malformed", "POST", "/api/v1/employer/jobs", employer, "nope", http.StatusBadRequest},
+		{"unknown application status", "PUT", "/api/v1/employer/applications/1", employer, map[string]string{"status": "maybe"}, http.StatusBadRequest},
+		{"application malformed", "PUT", "/api/v1/employer/applications/1", employer, "nope", http.StatusBadRequest},
+		{"application bad id", "PUT", "/api/v1/employer/applications/x", employer, map[string]string{"status": "reviewed"}, http.StatusBadRequest},
+		{"missing application", "PUT", "/api/v1/employer/applications/999999999", employer, map[string]string{"status": "reviewed"}, http.StatusNotFound},
+		{"unlinked dashboard", "GET", "/api/v1/employer/dashboard", unlinked, nil, http.StatusNotFound},
+		{"unlinked jobs", "GET", "/api/v1/employer/jobs", unlinked, nil, http.StatusNotFound},
+		{"unlinked create job", "POST", "/api/v1/employer/jobs", unlinked, map[string]string{"title": "Go developer"}, http.StatusNotFound},
+		{"unlinked applications", "GET", "/api/v1/employer/applications", unlinked, nil, http.StatusNotFound},
+		{"unlinked top applicants", "GET", "/api/v1/employer/top-applicants", unlinked, nil, http.StatusOK},
+	})
+}
