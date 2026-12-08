@@ -54,7 +54,7 @@ Future<void> failOnFlutterErrors(Future<void> Function() body) async {
   FlutterError.onError = (details) {
     final stack = (details.stack?.toString() ?? '')
         .split('\n')
-        .where((l) => l.contains('package:ab_learning_app'))
+        .where((l) => l.contains('ab_learning_app/'))
         .take(4)
         .join('\n    ');
     errors.add('${details.exceptionAsString()}\n    $stack');

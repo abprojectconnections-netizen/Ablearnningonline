@@ -111,26 +111,32 @@ class InstructorDashboardScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppRadius.card),
                   border: Border.all(color: AppColors.cardBorder),
                 ),
-                child: Column(
-                  children: courses
-                      .map((c) => ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  AppColors.primary.withValues(alpha: 0.12),
-                              child: const Icon(Icons.menu_book_rounded,
-                                  color: AppColors.primary),
-                            ),
-                            title: Text('${c['title'] ?? ''}',
-                                style: AppTypography.body),
-                            subtitle: Text(
-                              '${c['student_count'] ?? 0} students · ★ ${(c['rating_avg'] as num? ?? 0).toStringAsFixed(1)}',
-                              style: AppTypography.caption
-                                  .copyWith(color: AppColors.textSecondary),
-                            ),
-                            trailing: const Icon(Icons.chevron_right, size: 18),
-                            onTap: () => context.push('/instructor/courses'),
-                          ))
-                      .toList(),
+                // ListTiles paint ink on the nearest Material; without this
+                // one the white box hid it (Flutter reported it in debug).
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    children: courses
+                        .map((c) => ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    AppColors.primary.withValues(alpha: 0.12),
+                                child: const Icon(Icons.menu_book_rounded,
+                                    color: AppColors.primary),
+                              ),
+                              title: Text('${c['title'] ?? ''}',
+                                  style: AppTypography.body),
+                              subtitle: Text(
+                                '${c['student_count'] ?? 0} students · ★ ${(c['rating_avg'] as num? ?? 0).toStringAsFixed(1)}',
+                                style: AppTypography.caption
+                                    .copyWith(color: AppColors.textSecondary),
+                              ),
+                              trailing:
+                                  const Icon(Icons.chevron_right, size: 18),
+                              onTap: () => context.push('/instructor/courses'),
+                            ))
+                        .toList(),
+                  ),
                 ),
               );
             },
