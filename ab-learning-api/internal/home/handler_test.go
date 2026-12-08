@@ -106,7 +106,9 @@ func TestHomeFeedForNewLearner(t *testing.T) {
 // Whichever query fails, the learner gets a 500 with no internals leaked.
 func TestHomeFeedDatabaseErrors(t *testing.T) {
 	steps := []func(m sqlmock.Sqlmock){
-		func(m sqlmock.Sqlmock) { m.ExpectQuery("FROM profiles").WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("Ploy")) },
+		func(m sqlmock.Sqlmock) {
+			m.ExpectQuery("FROM profiles").WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("Ploy"))
+		},
 		func(m sqlmock.Sqlmock) {
 			m.ExpectQuery("in_progress").WillReturnRows(sqlmock.NewRows([]string{"id", "title", "instructor", "progress"}))
 		},
@@ -116,7 +118,9 @@ func TestHomeFeedDatabaseErrors(t *testing.T) {
 		func(m sqlmock.Sqlmock) {
 			m.ExpectQuery("FROM live_sessions").WillReturnRows(sqlmock.NewRows([]string{"id", "title", "instructor", "scheduled_at", "status"}))
 		},
-		func(m sqlmock.Sqlmock) { m.ExpectQuery("AVG").WillReturnRows(sqlmock.NewRows([]string{"avg"}).AddRow(1.0)) },
+		func(m sqlmock.Sqlmock) {
+			m.ExpectQuery("AVG").WillReturnRows(sqlmock.NewRows([]string{"avg"}).AddRow(1.0))
+		},
 	}
 	for failAt := range steps {
 		h, mock := newHomeServer(t)

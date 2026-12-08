@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -51,37 +52,47 @@ func (v accessTokenVerifier) Verify(token string) (int64, string, error) {
 }
 
 func main() {
-	cfg := config.Load()
-	if err := platform.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, config.Load()); err != nil {
 		log.Fatal(err)
 	}
+}
 
+// run migrates, optionally seeds, serves until ctx is cancelled, then shuts
+// down gracefully. Split from main so start-up and shutdown are tested.
+func run(ctx context.Context, cfg config.Config) error {
+	if err := platform.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		return err
+	}
+	if cfg.SeedDev && cfg.Env == "production" {
+		return errors.New("SEED_DEV must not be enabled in production")
+	}
 	if err := database.Migrate(cfg.DBDSN, cfg.MigrationsDir); err != nil {
-		log.Fatalf("migrate: %v", err)
+		return fmt.Errorf("migrate: %w", err)
 	}
 	db, err := database.Open(cfg.DBDSN)
 	if err != nil {
-		log.Fatalf("database: %v", err)
+		return fmt.Errorf("database: %w", err)
 	}
 	defer db.Close()
 
 	if cfg.SeedDev {
-		if cfg.Env == "production" {
-			log.Fatal("SEED_DEV must not be enabled in production")
-		}
 		if err := database.SeedDev(db); err != nil {
-			log.Fatalf("seed: %v", err)
+			return fmt.Errorf("seed: %w", err)
 		}
 		if err := database.SeedDevQuizzes(db); err != nil {
-			log.Fatalf("seed quizzes: %v", err)
+			return fmt.Errorf("seed quizzes: %w", err)
 		}
 		if err := database.SeedDevCareerPaths(db); err != nil {
-			log.Fatalf("seed career paths: %v", err)
+			return fmt.Errorf("seed career paths: %w", err)
 		}
 	}
 
-	handler := newHandler(cfg, db)
-
+	handler, err := buildHandler(cfg, db)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
@@ -90,43 +101,51 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	serveErr := make(chan error, 1)
 	go func() {
 		log.Printf("AB LEARNING API listening on :%s (env=%s)", cfg.Port, cfg.Env)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatal(err)
-		}
+		serveErr <- srv.ListenAndServe()
 	}()
 
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
-	<-stop
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	_ = srv.Shutdown(ctx)
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	log.Println("AB LEARNING API stopped")
+	return nil
 }
 
 // paymentProvider picks the gateway adapter. Both are test-only: the
 // sandbox makes no network calls and Stripe is refused unless its key is a
 // test-mode key (checked in config.Validate and again here).
-func paymentProvider(cfg config.Config) payments.Provider {
+func paymentProvider(cfg config.Config) (payments.Provider, error) {
 	if cfg.PaymentProvider != "stripe" {
-		return payments.NewSandboxProvider(cfg.PaymentWebhookSecret)
+		return payments.NewSandboxProvider(cfg.PaymentWebhookSecret), nil
 	}
 	p, err := payments.NewStripeProvider(payments.StripeConfig{
 		SecretKey: cfg.StripeSecretKey, WebhookSecret: cfg.StripeWebhookSecret,
 		SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL,
 	})
 	if err != nil {
-		log.Fatalf("payments: %v", err)
+		return nil, fmt.Errorf("payments: %w", err)
 	}
 	log.Println("payments: Stripe TEST MODE")
-	return p
+	return p, nil
 }
 
-// newHandler wires every module onto one mux behind the shared middleware
+// buildHandler wires every module onto one mux behind the shared middleware
 // (CORS, rate limit, maintenance/registration gate). Tests build the same
 // handler to check permissions end to end.
-func newHandler(cfg config.Config, db *sql.DB) http.Handler {
+func buildHandler(cfg config.Config, db *sql.DB) (http.Handler, error) {
 	mux := http.NewServeMux()
 	guard := middleware.Guard{Secret: cfg.JWTSecret}
 	protected := platform.RequireAuth(accessTokenVerifier{secret: cfg.JWTSecret})
@@ -166,7 +185,11 @@ func newHandler(cfg config.Config, db *sql.DB) http.Handler {
 	payouts.NewHandler(payouts.NewService(payouts.NewRepository(db), func(ctx context.Context) int {
 		return settingsSvc.Int(ctx, "platform_fee_percent")
 	})).RegisterRoutes(mux, protected)
-	paymentsSvc := payments.NewService(payments.NewRepository(db), paymentProvider(cfg))
+	provider, err := paymentProvider(cfg)
+	if err != nil {
+		return nil, err
+	}
+	paymentsSvc := payments.NewService(payments.NewRepository(db), provider)
 	payments.NewHandler(paymentsSvc).RegisterRoutes(mux, protected)
 	instructor.Register(mux, guard, instructor.NewService(instructor.NewRepository(db)), instructor.Uploader{
 		Dir: cfg.UploadDir, MaxVideo: cfg.MaxVideoMB << 20, MaxImage: 5 << 20, Limit: settingsSvc.UploadLimit,
@@ -181,5 +204,5 @@ func newHandler(cfg config.Config, db *sql.DB) http.Handler {
 		http.FileServer(instructor.NoListFS{FS: http.Dir(cfg.UploadDir)})))
 
 	return middleware.Common(cfg.CORSAllowOrigin, platform.RateLimit(cfg.RateLimitRequests, time.Duration(cfg.RateLimitWindowSec)*time.Second)(
-		settings.Gate(settingsSvc, accessTokenVerifier{secret: cfg.JWTSecret})(mux)))
+		settings.Gate(settingsSvc, accessTokenVerifier{secret: cfg.JWTSecret})(mux))), nil
 }

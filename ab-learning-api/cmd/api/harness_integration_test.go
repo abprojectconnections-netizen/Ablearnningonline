@@ -56,6 +56,15 @@ func newHarness(t *testing.T) *apiHarness {
 	return &apiHarness{t: t, db: db, handler: h}
 }
 
+// newHandler is buildHandler for tests whose configuration is known good.
+func newHandler(cfg config.Config, db *sql.DB) http.Handler {
+	h, err := buildHandler(cfg, db)
+	if err != nil {
+		panic(err)
+	}
+	return h
+}
+
 // tokenFor signs an access token for a seeded user.
 func (a *apiHarness) tokenFor(email, role string) string {
 	a.t.Helper()
