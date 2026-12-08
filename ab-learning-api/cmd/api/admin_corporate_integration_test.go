@@ -149,7 +149,7 @@ func TestCorporateErrorsAgainstMySQL(t *testing.T) {
 	a.must(http.StatusOK, "GET", "/api/v1/corporate/learning-paths", manager, nil, nil)
 	a.must(http.StatusOK, "GET", "/api/v1/me/learning-paths", learner, nil, nil)
 
-	long := strings.Repeat("x", 300)
+	long := strings.Repeat("x", 301) // limits: goal 300, department 150
 	a.expect(t, []expectRow{
 		{"unknown employee status", "GET", "/api/v1/corporate/employees?status=bogus", corp, nil, http.StatusUnprocessableEntity},
 		{"employee bad email", "POST", "/api/v1/corporate/employees", corp, map[string]string{"email": "nope", "role_in_org": "employee"}, http.StatusUnprocessableEntity},
