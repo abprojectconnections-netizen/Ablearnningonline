@@ -44,3 +44,27 @@ Future<void> signIn(WidgetTester t, String email) async {
   await t.enterText(fields.at(1), 'Password123!');
   await tapWhenVisible(t, find.text('Log in'));
 }
+
+/// Runs [body] and fails once with every Flutter error it raised (layout
+/// overflows, build errors...). Without this, `flutter drive` only prints
+/// "Multiple exceptions (n) were detected" with no detail.
+Future<void> failOnFlutterErrors(Future<void> Function() body) async {
+  final previous = FlutterError.onError;
+  final errors = <String>[];
+  FlutterError.onError = (details) {
+    final stack = (details.stack?.toString() ?? '')
+        .split('\n')
+        .where((l) => l.contains('package:ab_learning_app'))
+        .take(4)
+        .join('\n    ');
+    errors.add('${details.exceptionAsString()}\n    $stack');
+  };
+  try {
+    await body();
+  } finally {
+    FlutterError.onError = previous;
+  }
+  if (errors.isNotEmpty) {
+    fail('${errors.length} Flutter error(s):\n${errors.join('\n---\n')}');
+  }
+}

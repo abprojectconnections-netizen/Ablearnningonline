@@ -14,31 +14,33 @@ void main() {
 
   testWidgets('instructor creates a draft course and adds a section',
       (t) async {
-    final title = 'คอร์ส E2E ${DateTime.now().millisecondsSinceEpoch}';
-    await signIn(t, 'instructor@ablearning.co');
+    await failOnFlutterErrors(() async {
+      final title = 'คอร์ส E2E ${DateTime.now().millisecondsSinceEpoch}';
+      await signIn(t, 'instructor@ablearning.co');
 
-    await tapWhenVisible(t, find.text('Course Builder'));
-    await waitFor(t, find.text('รายละเอียดคอร์ส'));
-    await t.enterText(find.widgetWithText(TextFormField, 'ชื่อคอร์ส'), title);
-    await t.enterText(find.widgetWithText(TextFormField, 'คำอธิบายคอร์ส'),
-        'คอร์สทดสอบอัตโนมัติสำหรับตรวจขั้นตอนของผู้สอนตั้งแต่ต้นจนจบ');
-    await tapWhenVisible(t, find.text('บันทึกฉบับร่าง'));
+      await tapWhenVisible(t, find.text('Course Builder'));
+      await waitFor(t, find.text('รายละเอียดคอร์ส'));
+      await t.enterText(find.widgetWithText(TextFormField, 'ชื่อคอร์ส'), title);
+      await t.enterText(find.widgetWithText(TextFormField, 'คำอธิบายคอร์ส'),
+          'คอร์สทดสอบอัตโนมัติสำหรับตรวจขั้นตอนของผู้สอนตั้งแต่ต้นจนจบ');
+      await tapWhenVisible(t, find.text('บันทึกฉบับร่าง'));
 
-    // Saved: the builder opens instead of an error.
-    await waitFor(t, find.text('สถานะ: draft'));
-    expect(find.textContaining('บันทึกไม่สำเร็จ'), findsNothing);
+      // Saved: the builder opens instead of an error.
+      await waitFor(t, find.text('สถานะ: draft'));
+      expect(find.textContaining('บันทึกไม่สำเร็จ'), findsNothing);
 
-    await tapWhenVisible(t, find.text('เพิ่มบท'));
-    await waitFor(t, find.widgetWithText(TextField, 'ชื่อบท'));
-    await t.enterText(find.widgetWithText(TextField, 'ชื่อบท'), 'บทนำ E2E');
-    await tapWhenVisible(t, find.text('เพิ่ม'));
-    await waitFor(t, find.text('บทนำ E2E'));
+      await tapWhenVisible(t, find.text('เพิ่มบท'));
+      await waitFor(t, find.widgetWithText(TextField, 'ชื่อบท'));
+      await t.enterText(find.widgetWithText(TextField, 'ชื่อบท'), 'บทนำ E2E');
+      await tapWhenVisible(t, find.text('เพิ่ม'));
+      await waitFor(t, find.text('บทนำ E2E'));
 
-    await tapWhenVisible(t, find.text('My Courses'));
-    await tapWhenVisible(t, find.text('Draft'));
-    await waitFor(t, find.text(title));
+      await tapWhenVisible(t, find.text('My Courses'));
+      await tapWhenVisible(t, find.text('Draft'));
+      await waitFor(t, find.text(title));
 
-    await tapWhenVisible(t, find.text('Revenue'));
-    await waitFor(t, find.text('Payout History'));
+      await tapWhenVisible(t, find.text('Revenue'));
+      await waitFor(t, find.text('Payout History'));
+    });
   });
 }
