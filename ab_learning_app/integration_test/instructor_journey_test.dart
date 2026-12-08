@@ -29,6 +29,8 @@ void main() {
       await waitFor(t, find.text('สถานะ: draft'));
       expect(find.textContaining('บันทึกไม่สำเร็จ'), findsNothing);
 
+      // The "draft saved" SnackBar sits over the add-section button.
+      await waitForGone(t, find.byType(SnackBar));
       await tapWhenVisible(t, find.text('เพิ่มบท'));
       await waitFor(t, find.widgetWithText(TextField, 'ชื่อบท'));
       await t.enterText(find.widgetWithText(TextField, 'ชื่อบท'), 'บทนำ E2E');

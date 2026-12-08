@@ -68,3 +68,18 @@ Future<void> failOnFlutterErrors(Future<void> Function() body) async {
     fail('${errors.length} Flutter error(s):\n${errors.join('\n---\n')}');
   }
 }
+
+/// Pumps until [finder] matches nothing (e.g. a SnackBar covering a
+/// floating action button has gone).
+Future<void> waitForGone(
+  WidgetTester t,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isEmpty) return;
+  }
+  throw TestFailure('Still on screen after $timeout: $finder');
+}
