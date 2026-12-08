@@ -1,6 +1,6 @@
 # AB LEARNING — ER Diagram (V1)
 
-Covers all 45 entities from the source spec, grouped by domain. Rendered as Mermaid `erDiagram` — paste into any Mermaid-compatible viewer (mermaid.live, Notion, or a Mermaid Figma plugin) to visualize. Full DDL matching this diagram is in `04-schema.sql`.
+Covers all 45 entities from the source spec, grouped by domain. Rendered as Mermaid `erDiagram` — paste into any Mermaid-compatible viewer (mermaid.live, Notion, or a Mermaid Figma plugin) to visualize. The schema that runs is `ab-learning-api/db/migrations/` (`04-schema.sql` is a legacy draft — do not run).
 
 ## Domain map
 

@@ -15,7 +15,7 @@
 | 2 | `01-screens-spec.md` | All 43 screens: layout, components, states, API, entities, mobile vs desktop rules |
 | 3 | `02-hifi-mockups.html` | Clickable high-fidelity mockup set (mobile + desktop toggle) for the 12 flagship P0 screens |
 | 4 | `03-er-diagram.md` | Full ER diagram (Mermaid) + relationship notes for all 43 entities |
-| 5 | `04-schema.sql` | MySQL 8 DDL matching the ER diagram, ready to run |
+| 5 | `04-schema.sql` | **Legacy draft — do not run.** The real schema is `ab-learning-api/db/migrations/` |
 | 6 | `05-openapi.yaml` | OpenAPI 3.0 spec for the endpoints listed in the source spec |
 | 7 | `06-project-structure.md` | Flutter app structure + Go backend structure, matching the prototype 1:1 |
 

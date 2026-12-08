@@ -32,7 +32,7 @@ The OpenAPI document at [05-openapi.yaml](../05-openapi.yaml) is the contract fo
 
 ## Database model
 
-The schema at [04-schema.sql](../04-schema.sql) should be the canonical database definition for the product. Database changes should be reviewed against the ER diagram and the API contract before being merged.
+The numbered migrations in `ab-learning-api/db/migrations/` are the canonical database definition; every change is a new migration (`04-schema.sql` is a legacy draft). Database changes should be reviewed against the ER diagram and the API contract before being merged.
 
 ## Delivery constraints
 

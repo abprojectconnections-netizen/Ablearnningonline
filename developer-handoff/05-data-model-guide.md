@@ -2,7 +2,7 @@
 
 ## Primary data source
 
-The canonical schema is in [04-schema.sql](../04-schema.sql), and its relationships are documented in [03-er-diagram.md](../03-er-diagram.md).
+The canonical schema is the numbered migrations in `ab-learning-api/db/migrations/` (applied by the API at start-up and tested on MySQL 8 in CI). Relationships are documented in [03-er-diagram.md](../03-er-diagram.md). `04-schema.sql` is a legacy draft — do not run it.
 
 ## Core domains
 

@@ -1,3 +1,11 @@
+-- ============================================================================
+-- LEGACY — DO NOT RUN. Kept for design history only (owner decision 8 Dec 2026).
+-- This early draft does not match the running system (it uses VARCHAR(36)
+-- ids, the real schema uses BIGINT) and is known to be broken.
+-- The real schema is ab-learning-api/db/migrations/*.sql, applied by the API
+-- at start-up and tested on MySQL 8 in CI.
+-- ============================================================================
+
 -- AB LEARNING — Draft MySQL schema (04-schema.sql)
 -- Generated from 03-er-diagram.md (ER Diagram V1)
 -- Uses utf8mb4, InnoDB, UUID-like string ids (VARCHAR(36))

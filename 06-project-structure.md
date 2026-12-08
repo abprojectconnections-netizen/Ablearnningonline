@@ -91,7 +91,7 @@ ab-learning-api/
 │   ├── jwtx/
 │   └── mysqlx/                       # connection pool, migrations runner
 ├── db/
-│   ├── migrations/                   # numbered .sql files generated from 04-schema.sql
+│   ├── migrations/                   # numbered .sql files: the real schema (04-schema.sql is a legacy draft)
 │   └── seed/                         # mock data loader (matches §09 Mock Data Set V1)
 ├── api/
 │   └── openapi.yaml                  # = 05-openapi.yaml, served at /docs via swagger-ui
@@ -102,7 +102,7 @@ ab-learning-api/
 └── go.sum
 ```
 
-**Package-per-domain rule:** each `internal/<domain>/` folder is self-contained — `handler.go` (HTTP), `service.go` (business logic), `repository.go` (MySQL via `sqlx` or `gorm`), `model.go` (structs matching `04-schema.sql` tables), `dto.go` (request/response, matching `05-openapi.yaml` schemas). No domain imports another domain's `repository.go` directly — cross-domain reads go through the other domain's `service.go` to keep boundaries enforceable as the team grows.
+**Package-per-domain rule:** each `internal/<domain>/` folder is self-contained — `handler.go` (HTTP), `service.go` (business logic), `repository.go` (MySQL via `sqlx` or `gorm`), `model.go` (structs matching the tables created by `db/migrations`), `dto.go` (request/response, matching `05-openapi.yaml` schemas). No domain imports another domain's `repository.go` directly — cross-domain reads go through the other domain's `service.go` to keep boundaries enforceable as the team grows.
 
 **Suggested stack:** `chi` or `gin` for routing, `sqlx` + raw SQL (matches the hand-written schema better than a heavy ORM), `golang-migrate` for migrations, `zap` for logging, `viper` for config, `redis` for session/rate-limit cache, JWT (access + refresh) for auth matching the Flutter `secure_storage` token pair.
 
@@ -150,7 +150,7 @@ Run:
 ```bash
 cd ab-learning-api/cmd/api
 go run .
-# or with Docker: docker compose -f deployments/docker/docker-compose.yml up --build
+# or with Docker: cd ab-learning-api && docker compose up --build -d   (deployments/docker is legacy)
 ```
 
 4) Run the Flutter app (development)
@@ -207,7 +207,7 @@ Keep environment-specific overrides in `config/` for the backend and use `.env.e
 ## Next steps (recommended)
 
 - Add CI: run linters and tests for backend & frontend (GitHub Actions).
-- Add small Docker Compose for local dev (api + mysql + redis) in `deployments/docker`.
+- Done: local Docker Compose is `ab-learning-api/docker-compose.yml` (MySQL + API + Mailpit); `deployments/docker` is legacy.
 - Create Postman collection from `05-openapi.yaml` and attach example auth token for quick demos.
 
 ---

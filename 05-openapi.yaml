@@ -3,7 +3,7 @@ info:
   title: AB Learning API
   description: >
     REST API for the AB Learning AI Career Learning Platform.
-    Matches the 43-screen prototype and MySQL schema (see 04-schema.sql).
+    Matches the 43-screen prototype and MySQL schema (see ab-learning-api/db/migrations).
   version: "1.0.0"
 servers:
   - url: https://api.ablearning.co/api/v1

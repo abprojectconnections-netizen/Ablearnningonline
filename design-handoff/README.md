@@ -17,7 +17,7 @@ This package is the professional handoff bundle for the AB LEARNING product prot
 - [01-screens-spec.md](../01-screens-spec.md)
 - [02-hifi-mockups.html](../02-hifi-mockups.html)
 - [03-er-diagram.md](../03-er-diagram.md)
-- [04-schema.sql](../04-schema.sql)
+- [04-schema.sql](../04-schema.sql) — legacy draft; the real schema is `ab-learning-api/db/migrations/`
 - [05-openapi.yaml](../05-openapi.yaml)
 - [06-project-structure.md](../06-project-structure.md)
 - [design-review/02-hifi-feedback.md](../design-review/02-hifi-feedback.md)

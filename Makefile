@@ -1,6 +1,6 @@
 # Makefile for common developer tasks
 API_DIR=ab-learning-api
-DEPLOY_DIR=deployments/docker
+# deployments/docker is legacy (not used); local stack: ab-learning-api/docker-compose.yml
 
 .PHONY: up build api-run api-build seed migrate test fmt
 
@@ -16,14 +16,13 @@ api-run:
 api-build:
 	cd $(API_DIR) && go build -o bin/ab-api ./cmd/api
 
-seed:
-	@echo "Run seed SQL files into local mysql (adjust user/password as needed)"
-	mysql -u root -p ablearning < db/seed/seed.sql
-	mysql -u root -p ablearning < db/seed/lessons_and_quizzes.sql
-
-migrate:
-	@echo "Run migrations (requires golang-migrate). Edit DSN in command before running."
-	@migrate -path db/migrations -database "mysql://root:rootpass@tcp(localhost:3306)/ablearning" up
+# LEGACY targets: the old seed files and DSN no longer match the system.
+# Migrations and demo data are applied by the API at start-up.
+seed migrate:
+	@echo "Not used any more. Migrations and dev seed run when the API starts:"
+	@echo "  cd $(API_DIR) && make up       # start MySQL + API + Mailpit"
+	@echo "  cd $(API_DIR) && make reseed   # wipe the LOCAL database and start again"
+	@exit 1
 
 test:
 	go test ./...

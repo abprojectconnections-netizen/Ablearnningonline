@@ -2,7 +2,7 @@
 
 ## Runtime topology
 
-The V1 prototype is a modular Go API (`ab-learning-api`) plus a responsive Flutter application (`ab_learning_app`). Both use the `/api/v1` namespace. Local infrastructure is defined in `deployments/docker/docker-compose.yml` for API, MySQL, and Redis.
+The V1 prototype is a modular Go API (`ab-learning-api`) plus a responsive Flutter application (`ab_learning_app`). Both use the `/api/v1` namespace. Local infrastructure is `ab-learning-api/docker-compose.yml` (MySQL, API, Mailpit); staging is `deployments/staging/`. `deployments/docker/` is legacy.
 
 ## Implemented prototype domains
 
@@ -16,7 +16,7 @@ The V1 prototype is a modular Go API (`ab-learning-api`) plus a responsive Flutt
 
 ## Contract and data assets
 
-- Full logical schema: `04-schema.sql` (identity, course, enrollment, payments/refunds, live, community, AI, career, portfolio, jobs, corporate, wallet and audit entities).
+- Full logical schema: `ab-learning-api/db/migrations/` (`04-schema.sql` is the legacy draft it started from) (identity, course, enrollment, payments/refunds, live, community, AI, career, portfolio, jobs, corporate, wallet and audit entities).
 - OpenAPI contract: `05-openapi.yaml` and `ab-learning-api/api/openapi.yaml`.
 - API route ownership follows the Blueprint: catalog is `/courses`; learner state is `/enrollments` and `/me/courses`, so catalog and progress handlers do not overlap.
 

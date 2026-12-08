@@ -1,3 +1,8 @@
+// LEGACY — not used by the API (owner decision 8 Dec 2026: kept, marked).
+// This in-memory Controller/Service/Repository was an early mock and is not
+// wired into cmd/api. The live certificate code is http_handler.go +
+// sql_repository.go. Do not build on this file.
+
 package certificate
 
 type Repository struct {

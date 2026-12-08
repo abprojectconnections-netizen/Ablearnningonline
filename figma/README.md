@@ -20,7 +20,7 @@ Use this structure to keep the design system, screen library, and flows aligned 
 - `01-screens-spec.md`
 - `02-hifi-mockups.html`
 - `05-openapi.yaml`
-- `04-schema.sql`
+- `04-schema.sql` (legacy draft; the real schema is `ab-learning-api/db/migrations/`)
 
 ## Design conventions
 
