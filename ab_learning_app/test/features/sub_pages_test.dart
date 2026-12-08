@@ -140,6 +140,14 @@ void main() {
       expect(find.textContaining('โหมดทดสอบ'), findsOneWidget);
     });
 
+    testWidgets('greeting says it is a basic assistant', (tester) async {
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/tutor'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ผู้ช่วยแบบพื้นฐาน'), findsOneWidget);
+      expect(find.textContaining('ฉันคือ AI Tutor'), findsNothing);
+    });
+
     testWidgets('ignores an empty message', (tester) async {
       useViewport(tester, mobileSize);
       await tester.pumpWidget(_app('/tutor'));

@@ -39,6 +39,7 @@ import (
 	"github.com/ablearning/api/internal/security"
 	"github.com/ablearning/api/internal/settings"
 	"github.com/ablearning/api/internal/talent"
+	"github.com/ablearning/api/internal/tutor"
 	"github.com/ablearning/api/internal/wallet"
 )
 
@@ -178,6 +179,7 @@ func buildHandler(cfg config.Config, db *sql.DB) (http.Handler, error) {
 	auth.Register(mux, guard, authSvc)
 	courses.Register(mux, courses.NewService(courses.NewRepository(db)))
 	home.NewHandler(home.NewService(home.NewRepository(db))).RegisterRoutes(mux, protected)
+	tutor.NewHandler(tutor.NewService(tutor.NewRepository(db))).RegisterRoutes(mux, protected)
 	learningSvc := learning.NewService(learningRepo, learningRepo, certificateRepo)
 	learning.NewHandler(learningSvc).RegisterRoutes(mux, protected)
 	quiz.NewHandler(quiz.NewService(quiz.NewRepository(db), learningRepo).WithLessonCompleter(learningSvc)).RegisterRoutes(mux, protected)

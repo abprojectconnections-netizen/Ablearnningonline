@@ -16,7 +16,8 @@ class _Message {
   final bool fromUser;
 }
 
-/// AI Tutor chat. Talks to `POST /ai/tutor` through [TutorRepository].
+/// AI Tutor chat. Talks to `POST /ai/tutor` through [TutorRepository]; the
+/// server answers from course data (rule-based, no generative AI yet).
 class HifiAiTutorScreen extends StatefulWidget {
   const HifiAiTutorScreen({super.key});
 
@@ -34,8 +35,11 @@ class _AiTutorScreenState extends State<HifiAiTutorScreen> {
 
   final _controller = TextEditingController();
   final _messages = <_Message>[
+    // The server is a rule-based assistant for now (owner decision,
+    // 8 Dec 2026): say so instead of promising generated explanations.
     const _Message(
-      'สวัสดี! ฉันคือ AI Tutor ถามเรื่องบทเรียนหรือเส้นทางอาชีพได้เลย',
+      'สวัสดี! ฉันเป็นผู้ช่วยแบบพื้นฐาน ช่วยหาบทเรียนที่เกี่ยวข้อง '
+      'บอกว่าเรียนถึงไหน สุ่มคำถามทบทวน และแนะนำคอร์สหรือเส้นทางอาชีพได้',
       fromUser: false,
     ),
   ];

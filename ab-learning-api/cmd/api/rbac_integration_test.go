@@ -76,6 +76,7 @@ var rbacMatrix = []rbacRule{
 	{"PUT", "/api/v1/employer/talent/999999/shortlist", only("EMPLOYER")},
 	// Any signed-in user
 	{"GET", "/api/v1/me/learning-paths", allRoles},
+	{"POST", "/api/v1/ai/tutor", allRoles},
 	{"GET", "/api/v1/notifications", allRoles},
 	{"GET", "/api/v1/me/portfolio", allRoles},
 }
