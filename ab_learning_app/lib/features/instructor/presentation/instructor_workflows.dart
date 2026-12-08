@@ -92,7 +92,17 @@ class _InstructorCreateCourseScreenState
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text(
               'บันทึกฉบับร่างแล้ว · เพิ่มบทเรียนและวิดีโอก่อนส่งตรวจสอบ')));
-      context.pop((course['id'] as num?)?.toInt());
+      final id = (course['id'] as num?)?.toInt();
+      // Opened from My Courses (push): hand the id back. Opened from the
+      // sidebar (go): there is nothing to pop, so open the builder here;
+      // popping used to throw after the save and report it as failed.
+      if (context.canPop()) {
+        context.pop(id);
+      } else if (id != null) {
+        context.go('/instructor/course-builder/$id');
+      } else {
+        context.go('/instructor/courses');
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)

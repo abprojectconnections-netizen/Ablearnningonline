@@ -344,6 +344,14 @@ jobs:
             --target=integration_test/learner_journey_test.dart \
             -d web-server --web-port=56901 --browser-name=chrome --headless \
             --dart-define=API_BASE_URL=http://localhost:8080/api/v1
+      - name: Instructor journey (draft course, section, My Courses, revenue)
+        working-directory: ab_learning_app
+        run: |
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/instructor_journey_test.dart \
+            -d web-server --web-port=56901 --browser-name=chrome --headless \
+            --dart-define=API_BASE_URL=http://localhost:8080/api/v1
       - name: Admin journey (setting change, audit log, payouts)
         working-directory: ab_learning_app
         run: |
