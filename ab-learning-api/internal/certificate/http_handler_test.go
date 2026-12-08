@@ -128,13 +128,50 @@ func TestDownloadCertificateErrors(t *testing.T) {
 	})
 }
 
-// Course names outside ASCII (Thai) are replaced, because the built-in PDF
-// font has no Thai glyphs. Pinned here so the limitation stays visible.
-func TestPrintableASCII(t *testing.T) {
-	if got := printableASCII("Go 101"); got != "Go 101" {
-		t.Fatalf("ascii changed: %q", got)
+// Thai course names are printed with the embedded font (Sarabun-based) (the PDF
+// used to replace them with '?').
+func TestCertificatePDFPrintsThai(t *testing.T) {
+	doc, err := renderCertificate(Record{ID: 5, CertificateCode: "ABL-5",
+		CourseName: "การวิเคราะห์ข้อมูลด้วย SQL ที่ใช้ได้จริง", IssuedAt: "2026-12-08T17:30:00Z"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := printableASCII("คอร์ส Go\n"); got != "????? Go?" {
-		t.Fatalf("got %q", got)
+	var buf bytes.Buffer
+	if err := doc.Output(&buf); err != nil {
+		t.Fatal(err)
+	}
+	pdf := buf.String()
+	if !strings.Contains(pdf, "/BaseFont /utf8certsans") || !strings.Contains(pdf, "FontFile2") {
+		t.Fatal("certificate font not embedded")
+	}
+	if strings.Contains(pdf, "?????") {
+		t.Fatal("Thai replaced with question marks")
+	}
+}
+
+func TestIssuedDates(t *testing.T) {
+	// 17:30 UTC on 8 Dec is already 9 Dec in Thailand.
+	th, en := issuedDates("2026-12-08T17:30:00Z")
+	if th != "9 ธันวาคม 2569" || en != "9 December 2026" {
+		t.Fatalf("dates = %q / %q", th, en)
+	}
+	if th, en := issuedDates("not a date"); th != "not a date" || en != "not a date" {
+		t.Fatalf("bad input = %q / %q", th, en)
+	}
+}
+
+func TestRaiseThaiTones(t *testing.T) {
+	cases := map[string]string{
+		"ที่":     "ท\u0e35\uf713", // mai ek after sara ii
+		"เริ่ม":   "เร\u0e34\uf713ม",
+		"น้ำ":     "น\uf714\u0e33", // mai tho before sara am
+		"ก่อน":    "ก่อน",          // tone on a bare consonant stays
+		"SQL 101": "SQL 101",
+		"":        "",
+	}
+	for in, want := range cases {
+		if got := raiseThaiTones(in); got != want {
+			t.Errorf("raiseThaiTones(%q) = %+q, want %+q", in, got, want)
+		}
 	}
 }
