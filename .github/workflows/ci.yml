@@ -115,6 +115,11 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           # Statements covered per package, from the raw profile.
           awk 'NR > 1 {st[$1] = $2; if ($3 > 0) hit[$1] = 1} END {for (b in st) {f = b; sub(/:.*/, "", f); n = split(f, d, "/"); p = d[n-1]; T[p] += st[b]; if (b in hit) C[p] += st[b]} for (p in T) printf "%-16s %5.1f%%\n", p, 100 * C[p] / T[p]}' coverage-mysql.out | sort -k2 -n | tee -a "$GITHUB_STEP_SUMMARY"
+          # Gate: the project standard requires >= 80% backend statement coverage
+          # (unit + MySQL integration). Fail rather than let it slip.
+          total=$(go tool cover -func=coverage-mysql.out | awk '/^total:/ {sub(/%/, "", $3); print $3}')
+          echo "Coverage gate: ${total}% (minimum 80.0%)"
+          awk -v t="$total" 'BEGIN { exit !(t + 0 >= 80.0) }' || { echo "::error::Backend coverage ${total}% is below the 80% minimum"; exit 1; }
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload MySQL coverage
         if: always()
