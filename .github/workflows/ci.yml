@@ -179,6 +179,21 @@ jobs:
           curl -fsS -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/home > /dev/null
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/home)
           test "$code" = "401"
+      - name: Forgot-password e-mail reaches Mailpit with a working reset link
+        run: |
+          curl -fsS -H 'Content-Type: application/json' -d '{"email":"instructor@ablearning.co"}' \
+            http://localhost:8080/api/v1/auth/forgot-password; echo
+          for i in $(seq 1 20); do
+            n=$(curl -fsS "http://127.0.0.1:8025/api/v1/search?query=to:instructor@ablearning.co" | python3 -c "import sys,json;print(json.load(sys.stdin)['messages_count'])")
+            [ "$n" -ge 1 ] && break; sleep 1
+          done
+          id=$(curl -fsS "http://127.0.0.1:8025/api/v1/search?query=to:instructor@ablearning.co" | python3 -c "import sys,json;print(json.load(sys.stdin)['messages'][0]['ID'])")
+          curl -fsS "http://127.0.0.1:8025/api/v1/message/$id" | python3 -c "
+          import sys, json
+          m = json.load(sys.stdin)
+          assert m['From']['Address'] == 'no-reply@ablearning.local', m['From']
+          assert 'http://localhost:56901/#/reset-password?token=' in m['Text'], m['Text']
+          print('reset e-mail OK:', m['Subject'])"
       - name: Backup, restore into a new database, verify row counts
         run: |
           set -o pipefail
@@ -221,6 +236,7 @@ jobs:
             -e "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=$(openssl rand -hex 16)|" \
             -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" \
             -e "s|^PAYMENT_WEBHOOK_SECRET=.*|PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^MAILPIT_UI_PASSWORD=.*|MAILPIT_UI_PASSWORD=$(openssl rand -hex 12)|" \
             .env.staging
       - name: Preflight rejects a bad env file
         run: |
@@ -235,13 +251,38 @@ jobs:
         run: |
           pip install --quiet selenium==4.27.1
           python3 ci/browser_check.py http://localhost:8088/
-      - name: Register a user through the proxy
+      - name: Register, confirm the e-mailed code, reset the password through Mailpit
         run: |
+          set -a; . ./.env.staging; set +a
+          api=http://localhost:8088/api/v1
+          inbox="curl -fsS -u $MAILPIT_UI_USER:$MAILPIT_UI_PASSWORD http://127.0.0.1:8025/api/v1"
           code=$(curl -s -o /tmp/reg.json -w "%{http_code}" -H "Content-Type: application/json" \
             -d '{"first_name":"Staging","last_name":"Check","email":"staging-check@example.com","password":"Str0ng-Passw0rd!"}' \
-            http://localhost:8088/api/v1/auth/register)
+            $api/auth/register)
           cat /tmp/reg.json; echo
           [ "$code" = 201 ] || [ "$code" = 200 ]
+          uid=$(python3 -c "import json;print(json.load(open('/tmp/reg.json'))['id'])")
+          # newest message for an address -> its plain-text body
+          latest() {
+            for _ in $(seq 1 20); do
+              id=$($inbox/search?query=to:$1 | python3 -c "import sys,json;m=json.load(sys.stdin)['messages'];print(m[0]['ID'] if m else '')")
+              [ -n "$id" ] && [ "$id" != "${2:-}" ] && { echo "$id"; return; }
+              sleep 1
+            done
+            echo "no e-mail for $1" >&2; return 1
+          }
+          otp_id=$(latest staging-check@example.com)
+          otp=$($inbox/message/$otp_id | python3 -c "import sys,json,re;print(re.search(r'\b(\d{6})\b', json.load(sys.stdin)['Text']).group(1))")
+          echo "OTP e-mail received"
+          curl -fsS -H "Content-Type: application/json" -d "{\"user_id\":$uid,\"code\":\"$otp\"}" $api/auth/verify-otp; echo
+          curl -fsS -H "Content-Type: application/json" -d '{"email":"staging-check@example.com"}' $api/auth/forgot-password; echo
+          reset_id=$(latest staging-check@example.com "$otp_id")
+          token=$($inbox/message/$reset_id | python3 -c "import sys,json,re;print(re.search(r'http://localhost:8088/#/reset-password\?token=([0-9a-f]+)', json.load(sys.stdin)['Text']).group(1))")
+          echo "Reset link points at PUBLIC_ORIGIN"
+          curl -fsS -H "Content-Type: application/json" -d "{\"token\":\"$token\",\"password\":\"N3w-Staging-Pass!\"}" $api/auth/reset-password; echo
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" \
+            -d "{\"token\":\"$token\",\"password\":\"Again-Staging-1!\"}" $api/auth/reset-password)
+          [ "$code" != 200 ] || { echo "reset link worked twice" >&2; exit 1; }
       - name: Second deploy keeps the first as rollback and backs up data
         run: |
           ./staging.sh deploy
@@ -253,7 +294,7 @@ jobs:
       - name: Registered user survived both deploys and the rollback
         run: |
           code=$(curl -s -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" \
-            -d '{"identifier":"staging-check@example.com","password":"Str0ng-Passw0rd!"}' \
+            -d '{"identifier":"staging-check@example.com","password":"N3w-Staging-Pass!"}' \
             http://localhost:8088/api/v1/auth/login)
           [ "$code" = 200 ]
       - name: Screenshot

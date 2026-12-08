@@ -41,6 +41,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      mailpit:
+        condition: service_healthy
     environment:
       APP_ENV: staging
       PORT: "8080"
@@ -51,9 +53,13 @@ services:
       MAX_VIDEO_MB: ${MAX_VIDEO_MB:-500}
       CORS_ALLOW_ORIGIN: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN is required, e.g. https://staging.example.com}
       SEED_DEV: "false"
-      # Empty = OTP / password-reset endpoints answer 501 until an e-mail
-      # provider is chosen and wired (pending decision).
-      AUTH_DELIVERY: ${AUTH_DELIVERY:-}
+      # Staging e-mail goes to Mailpit (decision 8 Dec): nothing reaches
+      # real inboxes. Testers read it through the host proxy (RUNBOOK §2).
+      AUTH_DELIVERY: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: ${SMTP_FROM:-AB LEARNING Staging <no-reply@ablearning.local>}
+      APP_PUBLIC_URL: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN is required}
       # Sandbox only. Live payments are not implemented and are refused.
       PAYMENT_MODE: sandbox
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-sandbox}
@@ -72,6 +78,28 @@ services:
       timeout: 3s
       retries: 12
       start_period: 20s
+    networks: [backend]
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "5000"
+      # The inbox shows reset links, so it needs a login. staging.sh writes
+      # this bcrypt htpasswd file from MAILPIT_UI_USER/PASSWORD before
+      # starting (git-ignored, never committed).
+      MP_UI_AUTH_FILE: /etc/mailpit/ui-auth
+    volumes:
+      - ./mailpit-ui-auth:/etc/mailpit/ui-auth:ro
+    ports:
+      # Loopback only, like the web app: reach it through the TLS proxy
+      # or an SSH tunnel. SMTP (1025) is reachable only on this network.
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks: [backend]
 
   web:

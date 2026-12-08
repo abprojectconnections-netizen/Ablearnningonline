@@ -44,7 +44,8 @@ preflight() {
   check "no live Stripe key" '[[ "${STRIPE_SECRET_KEY:-}" != *_live_* ]]'
   check "Stripe, if used, has TEST keys" \
     '[ "${PAYMENT_PROVIDER:-sandbox}" != stripe ] || [[ "$STRIPE_SECRET_KEY" =~ ^(sk|rk)_test_ && "$STRIPE_WEBHOOK_SECRET" == whsec_* ]]'
-  check "AUTH_DELIVERY is not the dev 'log' mode" '[ "${AUTH_DELIVERY:-}" != log ]'
+  check "Mailpit inbox login set (MAILPIT_UI_USER, password >= 12 chars)" \
+    '[ -n "${MAILPIT_UI_USER:-}" ] && [ ${#MAILPIT_UI_PASSWORD} -ge 12 ]'
   check "compose file renders" '"${COMPOSE[@]}" config -q'
   check "at least 5 GB free for images and backups" \
     '[ "$(df -Pk "$HERE" | awk "NR==2{print \$4}")" -ge 5242880 ]'
@@ -59,6 +60,15 @@ backup() {
   fi
   ( cd "$API_SCRIPTS/.." && ENV_FILE="$ENV_FILE" COMPOSE_FILE="$HERE/docker-compose.yml" \
       scripts/db-backup.sh "$HERE/backups" )
+}
+
+# Writes the bcrypt htpasswd file Mailpit reads for its inbox login.
+mailpit_auth() {
+  load_env
+  docker run --rm httpd:2.4-alpine htpasswd -nbB "$MAILPIT_UI_USER" "$MAILPIT_UI_PASSWORD" \
+    | tr -d '\r' | sed '/^$/d' > "$HERE/mailpit-ui-auth.tmp"
+  mv "$HERE/mailpit-ui-auth.tmp" "$HERE/mailpit-ui-auth"
+  chmod 644 "$HERE/mailpit-ui-auth"   # bcrypt hash only; the container must read it
 }
 
 keep_rollback_images() {
@@ -93,6 +103,12 @@ verify() {
         -d "{\"identifier\":\"learner@ablearning.co\",\"password\":\"Password123!\"}" \
         "$base/api/v1/auth/login")" = 401 ]'
   # "port" prints ":0" (exit 0) when nothing is published.
+  check "Mailpit inbox refuses anonymous access" \
+    '[ "$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${MAILPIT_HOST_PORT:-8025}/api/v1/messages")" = 401 ]'
+  check "Mailpit inbox opens with its login" \
+    'curl -fsS -u "$MAILPIT_UI_USER:$MAILPIT_UI_PASSWORD" "http://127.0.0.1:${MAILPIT_HOST_PORT:-8025}/api/v1/messages" >/dev/null'
+  check "API delivers e-mail over SMTP" \
+    '"${COMPOSE[@]}" logs api 2>/dev/null | grep -q "e-mail delivery via SMTP mailpit:1025"'
   check "database port not published" \
     '! "${COMPOSE[@]}" port mysql 3306 2>/dev/null | grep -qE ":[1-9][0-9]*$"'
   [ $fail = 0 ] || die "verification failed — consider ./staging.sh rollback"
@@ -103,6 +119,7 @@ deploy() {
   preflight
   backup
   keep_rollback_images
+  mailpit_auth
   "${COMPOSE[@]}" build --pull
   # The API applies pending migrations at start-up (forward only), so the
   # backup above is the way back for the database.
@@ -121,6 +138,7 @@ rollback() {
   echo "failed release ran a migration the old version cannot use, follow"
   echo "RUNBOOK.md section 'Database rollback' (needs approval)."
   for img in "$API_IMAGE" "$WEB_IMAGE"; do docker image tag "${img%:*}:rollback" "$img"; done
+  [ -f "$HERE/mailpit-ui-auth" ] || mailpit_auth
   "${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 300
   verify
 }

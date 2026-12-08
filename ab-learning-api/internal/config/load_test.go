@@ -68,3 +68,39 @@ func TestValidateRejectsBadNumbersAndProviders(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateAuthDelivery(t *testing.T) {
+	base := Config{Env: "dev", MaxVideoMB: 1, RateLimitRequests: 1, RateLimitWindowSec: 1, PaymentMode: "sandbox"}
+	cases := []struct {
+		name string
+		edit func(*Config)
+		ok   bool
+	}{
+		{"disabled", func(c *Config) {}, true},
+		{"dev log", func(c *Config) { c.AuthDelivery = "log" }, true},
+		{"smtp to mailpit", func(c *Config) { c.AuthDelivery = "smtp"; c.SMTPHost = "mailpit" }, true},
+		{"smtp without host", func(c *Config) { c.AuthDelivery = "smtp" }, false},
+		{"unknown", func(c *Config) { c.AuthDelivery = "pigeon" }, false},
+		{"production plain smtp", func(c *Config) { c.Env = "production"; c.AuthDelivery = "smtp"; c.SMTPHost = "mailpit" }, false},
+	}
+	for _, tc := range cases {
+		c := base
+		tc.edit(&c)
+		if err := c.Validate(); (err == nil) != tc.ok {
+			t.Errorf("%s: err = %v, want ok=%v", tc.name, err, tc.ok)
+		}
+	}
+}
+
+func TestLoadSMTPSettings(t *testing.T) {
+	t.Setenv("APP_ENV", "dev")
+	t.Setenv("AUTH_DELIVERY", "smtp")
+	t.Setenv("SMTP_HOST", "mailpit")
+	t.Setenv("SMTP_PORT", "1025")
+	t.Setenv("CORS_ALLOW_ORIGIN", "http://localhost:56901")
+	t.Setenv("APP_PUBLIC_URL", "")
+	c := Load()
+	if c.SMTPHost != "mailpit" || c.SMTPPort != 1025 || c.AppPublicURL != "http://localhost:56901" || c.SMTPFrom == "" {
+		t.Fatalf("smtp settings = %+v", c)
+	}
+}

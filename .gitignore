@@ -49,3 +49,5 @@ ab-learning-api/mysql
 **/.env.staging
 **/.env.production
 deployments/staging/backups/
+deployments/staging/mailpit-ui-auth
+deployments/staging/mailpit-ui-auth.tmp

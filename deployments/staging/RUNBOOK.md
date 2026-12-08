@@ -36,6 +36,9 @@ internet ──https──> host TLS proxy (Caddy / nginx / LB)
 4. `git clone` the repository, `cd deployments/staging`,
    `cp env.staging.example .env.staging && chmod 600 .env.staging`, fill in.
 5. `./staging.sh preflight` until it passes.
+6. Optional: expose the Mailpit inbox to testers, e.g. Caddy
+   `mail-staging.example.com { reverse_proxy 127.0.0.1:8025 }` (it keeps
+   its own login), or use `ssh -L 8025:127.0.0.1:8025 <host>`.
 
 ## 3. Release
 
@@ -72,7 +75,10 @@ it needs the owner's approval first:
 
 ## 5. Acceptance checklist (by hand, after each release)
 
-- [ ] Register a new learner, log in, log out, log in again.
+- [ ] Register a new learner; the code arrives in Mailpit and verifies.
+- [ ] Forgot password: the Mailpit link opens the app's reset page; the
+      new password works; the link does not work a second time.
+- [ ] Log in, log out, log in again.
 - [ ] Buy a paid course with the sandbox gateway; order shows paid; course
       opens; progress saves; quiz completes the lesson.
 - [ ] Instructor: create a course with a lesson, upload an image; it is
@@ -85,9 +91,11 @@ it needs the owner's approval first:
 
 ## 6. Known limits of staging today
 
-* OTP / password-reset e-mail is not sent: `AUTH_DELIVERY` is empty, so those
-  endpoints answer 501 until the e-mail provider decision (Mailpit or a
-  real provider).
+* E-mail (sign-up codes, password-reset links) goes to **Mailpit**, never to
+  real inboxes. Testers open the inbox at `127.0.0.1:${MAILPIT_HOST_PORT}`
+  (SSH tunnel, or a second TLS proxy site with its own hostname); it asks
+  for `MAILPIT_UI_USER` / `MAILPIT_UI_PASSWORD`. Production needs a real
+  provider over TLS — the API refuses plain SMTP there.
 * Payments are sandbox (or Stripe test mode); no money moves.
 * Backups are local to the server. Copy `backups/` off the host (encrypted)
   on a schedule before relying on staging data.

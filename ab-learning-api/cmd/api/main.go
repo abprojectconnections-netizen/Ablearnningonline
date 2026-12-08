@@ -161,8 +161,19 @@ func buildHandler(cfg config.Config, db *sql.DB) (http.Handler, error) {
 	})
 
 	authSvc := auth.NewService(auth.NewRepository(db), cfg.JWTSecret)
-	if cfg.AuthDelivery == "log" {
+	switch cfg.AuthDelivery {
+	case "log":
 		authSvc.WithNotifier(auth.LogNotifier{})
+	case "smtp":
+		n, err := auth.NewSMTPNotifier(auth.SMTPConfig{
+			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
+			From: cfg.SMTPFrom, PublicURL: cfg.AppPublicURL, RequireTLS: cfg.SMTPRequireTLS,
+		})
+		if err != nil {
+			return nil, err
+		}
+		authSvc.WithNotifier(n)
+		log.Printf("auth: e-mail delivery via SMTP %s:%d", cfg.SMTPHost, cfg.SMTPPort)
 	}
 	auth.Register(mux, guard, authSvc)
 	courses.Register(mux, courses.NewService(courses.NewRepository(db)))

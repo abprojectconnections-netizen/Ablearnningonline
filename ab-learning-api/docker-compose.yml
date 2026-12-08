@@ -1,4 +1,7 @@
-# LOCAL development stack: MySQL 8 + API.
+# LOCAL development stack: MySQL 8 + API + Mailpit (catches e-mail).
+#
+#   Mailpit inbox: http://localhost:8025 — sign-up codes and password-reset
+#   links land there; nothing is delivered to real addresses.
 #
 #   docker compose up --build -d      # start
 #   docker compose logs -f api        # follow API logs
@@ -31,11 +34,27 @@ services:
       retries: 20
       start_period: 20s
 
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      # Web inbox and its API, local only. SMTP (1025) stays inside compose.
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    environment:
+      MP_MAX_MESSAGES: "2000"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build: .
     restart: unless-stopped
     depends_on:
       mysql:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     environment:
       PORT: "8080"
@@ -46,8 +65,13 @@ services:
       # Demo accounts (password "Password123!") + catalog. Dev only: the API
       # refuses SEED_DEV / AUTH_DELIVERY=log in staging and production.
       SEED_DEV: "true"
-      # OTP and reset codes are printed in `docker compose logs api`.
-      AUTH_DELIVERY: "log"
+      # OTP codes and reset links are e-mailed to Mailpit (inbox above).
+      # Set AUTH_DELIVERY=log to print them in `docker compose logs api`.
+      AUTH_DELIVERY: "${AUTH_DELIVERY:-smtp}"
+      SMTP_HOST: "mailpit"
+      SMTP_PORT: "1025"
+      SMTP_FROM: "AB LEARNING <no-reply@ablearning.local>"
+      APP_PUBLIC_URL: "${WEB_ORIGIN:-http://localhost:56901}"
       # Own variable name (WEB_ORIGIN) so a CORS_ALLOW_ORIGIN copied from
       # .env.example (localhost:3000) cannot override it. Run the app on:
       #   flutter run -d chrome --web-port 56901

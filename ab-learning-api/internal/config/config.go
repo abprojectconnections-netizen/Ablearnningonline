@@ -21,9 +21,20 @@ type Config struct {
 	CORSAllowOrigin    string
 	RateLimitRequests  int
 	RateLimitWindowSec int64
-	// AuthDelivery selects how OTP / reset codes are delivered. "log" (dev
-	// only) prints them to the server log; empty disables the endpoints (501).
+	// AuthDelivery selects how OTP / reset codes are delivered: "smtp"
+	// (Mailpit locally and on staging, a real provider in production),
+	// "log" (dev only: printed to the server log) or empty (endpoints 501).
 	AuthDelivery string
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+	// SMTPRequireTLS refuses to send without STARTTLS (required in production).
+	SMTPRequireTLS bool
+	// AppPublicURL is the web app origin used in e-mailed links; defaults to
+	// CORS_ALLOW_ORIGIN.
+	AppPublicURL string
 	// PaymentMode must be "sandbox". Live payments are intentionally not
 	// implemented; enabling them needs explicit written approval.
 	PaymentMode string
@@ -62,6 +73,13 @@ func Load() Config {
 		RateLimitRequests:    int(getInt("RATE_LIMIT_REQUESTS", 120)),
 		RateLimitWindowSec:   getInt("RATE_LIMIT_WINDOW_SECONDS", 60),
 		AuthDelivery:         get("AUTH_DELIVERY", ""),
+		SMTPHost:             os.Getenv("SMTP_HOST"),
+		SMTPPort:             int(getInt("SMTP_PORT", 1025)),
+		SMTPUsername:         os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:         os.Getenv("SMTP_PASSWORD"),
+		SMTPFrom:             get("SMTP_FROM", "AB LEARNING <no-reply@ablearning.local>"),
+		SMTPRequireTLS:       os.Getenv("SMTP_REQUIRE_TLS") == "true",
+		AppPublicURL:         os.Getenv("APP_PUBLIC_URL"),
 		PaymentMode:          get("PAYMENT_MODE", "sandbox"),
 		PaymentWebhookSecret: os.Getenv("PAYMENT_WEBHOOK_SECRET"),
 		PaymentProvider:      get("PAYMENT_PROVIDER", "sandbox"),
@@ -72,6 +90,9 @@ func Load() Config {
 	// Flutter web uses hash routes: return the buyer to the Learn tab.
 	c.StripeSuccessURL = get("STRIPE_SUCCESS_URL", c.CORSAllowOrigin+"/#/learn?order={ORDER_CODE}")
 	c.StripeCancelURL = get("STRIPE_CANCEL_URL", c.CORSAllowOrigin+"/#/home?order={ORDER_CODE}")
+	if c.AppPublicURL == "" {
+		c.AppPublicURL = c.CORSAllowOrigin
+	}
 	if c.PaymentWebhookSecret == "" && c.Env != "production" && c.Env != "staging" {
 		c.PaymentWebhookSecret = "dev-only-insecure-webhook-secret"
 	}
@@ -109,6 +130,20 @@ func (c Config) Validate() error {
 		}
 	default:
 		return fmt.Errorf("PAYMENT_PROVIDER=%q is not supported (sandbox or stripe)", c.PaymentProvider)
+	}
+	switch c.AuthDelivery {
+	case "", "log":
+	case "smtp":
+		if c.SMTPHost == "" {
+			return fmt.Errorf("AUTH_DELIVERY=smtp needs SMTP_HOST")
+		}
+		// Production mail goes to real people: only over TLS, so a Mailpit
+		// (plain SMTP) setting cannot reach production by mistake.
+		if c.Env == "production" && !c.SMTPRequireTLS {
+			return fmt.Errorf("AUTH_DELIVERY=smtp in production needs SMTP_REQUIRE_TLS=true (a real provider, not Mailpit)")
+		}
+	default:
+		return fmt.Errorf("AUTH_DELIVERY=%q is not supported (smtp, log or empty)", c.AuthDelivery)
 	}
 	if c.Env != "staging" && c.Env != "production" {
 		return nil
