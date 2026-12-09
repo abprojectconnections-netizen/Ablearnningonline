@@ -97,19 +97,30 @@ class ApiCatalogRepository implements CatalogRepository {
     );
   }
 
+  /// Set by [saveProgress] when the server refused to complete a video
+  /// because the minimum watch time (admin setting) has not passed yet.
+  int lastWatchMoreSeconds = 0;
+
   @override
   Future<bool> saveProgress(
     String lessonId, {
     required int watchedSeconds,
     required String status,
   }) async {
+    lastWatchMoreSeconds = 0;
     final n = numericId(lessonId);
     if (n == null) return false;
     try {
-      await _client.dio.post<Object?>(
+      final res = await _client.dio.post<Object?>(
         '/lessons/$n/progress',
         data: {'watched_seconds': watchedSeconds, 'status': status},
       );
+      final data = res.data;
+      final more = data is Map ? data['watch_more_seconds'] : null;
+      if (more is num && more > 0) {
+        lastWatchMoreSeconds = more.toInt();
+        return false;
+      }
       return true;
     } on DioException catch (e) {
       debugPrint('progress for lesson $n failed: ${e.response?.statusCode}');

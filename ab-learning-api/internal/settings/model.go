@@ -71,6 +71,9 @@ var Definitions = []Definition{
 	// Share of course revenue kept by the platform when payouts are
 	// calculated. Changing it affects only payout runs made afterwards.
 	{Key: "platform_fee_percent", Label: "ส่วนแบ่งแพลตฟอร์ม (%)", Default: 20, Normalise: intRange(0, 90)},
+	// Share of a video's length that must pass (server clock) after the
+	// learner opens it before it counts as completed. 0 = no check.
+	{Key: "video_min_watch_pct", Label: "ต้องดูวิดีโออย่างน้อย (% ของความยาว, 0 = ไม่ตรวจ)", Default: 0, Normalise: intRange(0, 100)},
 }
 
 func definition(key string) (Definition, bool) {

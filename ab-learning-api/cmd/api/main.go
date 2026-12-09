@@ -180,7 +180,9 @@ func buildHandler(cfg config.Config, db *sql.DB) (http.Handler, error) {
 	courses.Register(mux, courses.NewService(courses.NewRepository(db)))
 	home.NewHandler(home.NewService(home.NewRepository(db))).RegisterRoutes(mux, protected)
 	tutor.NewHandler(tutor.NewService(tutor.NewRepository(db))).RegisterRoutes(mux, protected)
-	learningSvc := learning.NewService(learningRepo, learningRepo, certificateRepo)
+	settingsSvc := settings.NewService(settings.NewRepository(db))
+	learningSvc := learning.NewService(learningRepo, learningRepo, certificateRepo).
+		WithWatchRule(learningRepo, func(ctx context.Context) int { return settingsSvc.Int(ctx, "video_min_watch_pct") })
 	learning.NewHandler(learningSvc).RegisterRoutes(mux, protected)
 	quiz.NewHandler(quiz.NewService(quiz.NewRepository(db), learningRepo).WithLessonCompleter(learningSvc)).RegisterRoutes(mux, protected)
 	certificate.NewHTTPHandler(certificateRepo).RegisterRoutes(mux, protected)
@@ -193,7 +195,6 @@ func buildHandler(cfg config.Config, db *sql.DB) (http.Handler, error) {
 	jobs.NewHandler(jobs.NewService(jobs.NewRepository(db))).RegisterRoutes(mux, protected)
 	career.NewHandler(career.NewService(career.NewRepository(db))).RegisterRoutes(mux, protected)
 	talent.NewHandler(talent.NewService(talent.NewRepository(db))).RegisterRoutes(mux, protected)
-	settingsSvc := settings.NewService(settings.NewRepository(db))
 	settings.NewHandler(settingsSvc).RegisterRoutes(mux, protected)
 	payouts.NewHandler(payouts.NewService(payouts.NewRepository(db), func(ctx context.Context) int {
 		return settingsSvc.Int(ctx, "platform_fee_percent")

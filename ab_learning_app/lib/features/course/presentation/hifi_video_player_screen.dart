@@ -124,6 +124,16 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
       status: 'completed',
     );
     if (!mounted) return;
+    final repo = AppDependencies.catalogRepository;
+    final watchMore =
+        repo is ApiCatalogRepository ? repo.lastWatchMoreSeconds : 0;
+    if (watchMore > 0) {
+      // The admin's minimum watch rule: stay on this lesson.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(watchMoreMessage(watchMore))),
+      );
+      return;
+    }
     if (!saved) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('บันทึกความคืบหน้าไม่สำเร็จ')),
@@ -459,4 +469,11 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
       ],
     );
   }
+}
+
+/// "Keep watching" text for the minimum watch rule, e.g. 'อีก 1 นาที 5 วินาที'.
+String watchMoreMessage(int seconds) {
+  final m = seconds ~/ 60, s = seconds % 60;
+  final parts = [if (m > 0) '$m นาที', if (s > 0 || m == 0) '$s วินาที'];
+  return 'ต้องดูวิดีโอบทนี้ต่ออีก ${parts.join(' ')} จึงจะนับว่าเรียนจบ';
 }

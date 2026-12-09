@@ -76,6 +76,9 @@ type LessonProgressResult struct {
 	Enrollment      EnrollmentResponse `json:"enrollment"`
 	CourseCompleted bool               `json:"course_completed"`
 	CertificateID   *int64             `json:"certificate_id,omitempty"`
+	// WatchMoreSecs > 0: completion was refused by the minimum watch rule;
+	// the learner must keep watching this many more seconds.
+	WatchMoreSecs int `json:"watch_more_seconds,omitempty"`
 }
 
 // ---- Mapping ----

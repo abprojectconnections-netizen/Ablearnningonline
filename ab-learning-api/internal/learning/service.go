@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"time"
 
 	"github.com/ablearning/api/internal/platform"
 )
@@ -49,6 +50,10 @@ type Service struct {
 	store     Store
 	purchases PurchaseChecker
 	certs     CertificateIssuer
+
+	clock       WatchClock                // optional, see watch_rule.go
+	minWatchPct func(context.Context) int // optional
+	now         func() time.Time
 }
 
 func NewService(store Store, purchases PurchaseChecker, certs CertificateIssuer) *Service {
@@ -163,6 +168,11 @@ func (s *Service) GetLesson(ctx context.Context, userID, lessonID int64) (Lesson
 		return LessonResponse{}, err
 	}
 
+	if s.clock != nil {
+		if err := s.clock.MarkLessonOpened(ctx, enrollment.ID, lessonID); err != nil {
+			return LessonResponse{}, err
+		}
+	}
 	progress, err = s.store.FindLessonProgress(ctx, enrollment.ID, lessonID)
 	if err != nil {
 		return LessonResponse{}, err
@@ -205,6 +215,16 @@ func (s *Service) SaveLessonProgress(ctx context.Context, userID, lessonID int64
 		return LessonProgressResult{}, err
 	}
 
+	watchMore := 0
+	if status == LessonCompleted {
+		if watchMore, err = s.watchMoreSeconds(ctx, enrollment.ID, lesson); err != nil {
+			return LessonProgressResult{}, err
+		}
+		if watchMore > 0 {
+			status = LessonInProgress
+		}
+	}
+
 	if err := s.store.SaveLessonProgress(ctx, enrollment.ID, lessonID, req.WatchedSeconds, status); err != nil {
 		return LessonProgressResult{}, err
 	}
@@ -223,6 +243,7 @@ func (s *Service) SaveLessonProgress(ctx context.Context, userID, lessonID int64
 		Lesson:          toLessonResponse(lesson, saved),
 		Enrollment:      toEnrollmentResponse(updated),
 		CourseCompleted: updated.Status == StatusCompleted,
+		WatchMoreSecs:   watchMore,
 	}
 
 	// Idempotent by contract — issuing on every call means a learner who

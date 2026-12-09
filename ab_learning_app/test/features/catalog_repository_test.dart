@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:ab_learning_app/core/network/rest_client.dart';
 import 'package:ab_learning_app/core/network/token_store.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
+import 'package:ab_learning_app/features/course/presentation/hifi_video_player_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -188,5 +189,29 @@ void main() {
     expect(await repo.course('1'), isNull);
     expect(await repo.curriculum('1'), isNull);
     expect(await repo.lesson('1'), isNull);
+  });
+
+  test('saveProgress reports the minimum watch rule', () async {
+    var body = '{"lesson":{"status":"in_progress"},"watch_more_seconds":65}';
+    final t = _setup((_) => _json(body));
+    expect(
+      await t.repo.saveProgress('11', watchedSeconds: 1, status: 'completed'),
+      isFalse,
+    );
+    expect(t.repo.lastWatchMoreSeconds, 65);
+
+    body = '{"lesson":{"status":"completed"}}';
+    expect(
+      await t.repo.saveProgress('11', watchedSeconds: 1, status: 'completed'),
+      isTrue,
+    );
+    expect(t.repo.lastWatchMoreSeconds, 0);
+  });
+
+  test('watchMoreMessage reads minutes and seconds', () {
+    expect(watchMoreMessage(65), contains('1 นาที 5 วินาที'));
+    expect(watchMoreMessage(120), contains('2 นาที'));
+    expect(watchMoreMessage(120), isNot(contains('วินาที')));
+    expect(watchMoreMessage(9), contains('9 วินาที'));
   });
 }
