@@ -87,12 +87,12 @@ verify() {
   echo "Verify ($base)"
   for _ in $(seq 1 30); do curl -fsS "$base/healthz" >/dev/null 2>&1 && break; sleep 2; done
   hdrs="$(curl -fsS -D - -o /dev/null "$base/")" || die "web not reachable"
-  check "web /healthz" 'curl -fsS "$base/healthz" | grep -q ok'
+  check "web /healthz" 'curl -fsS "$base/healthz" | grep ok >/dev/null'
   check "API health through nginx (database reachable)" \
-    'curl -fsS "$base/api/v1/health" | grep -q "\"ok\""'
+    'curl -fsS "$base/api/v1/health" | grep "\"ok\"" >/dev/null'
   check "public settings endpoint" 'curl -fsS "$base/api/v1/settings/public" >/dev/null'
-  check "app page is the AB LEARNING build" 'curl -fsS "$base/" | grep -q "<title>AB LEARNING</title>"'
-  check "deep link falls back to the app" 'curl -fsS "$base/some/deep/link" | grep -q flutter_bootstrap.js'
+  check "app page is the AB LEARNING build" 'curl -fsS "$base/" | grep "<title>AB LEARNING</title>" >/dev/null'
+  check "deep link falls back to the app" 'curl -fsS "$base/some/deep/link" | grep flutter_bootstrap.js >/dev/null'
   check "Content-Security-Policy header" 'grep -qi "^content-security-policy:" <<<"$hdrs"'
   check "X-Frame-Options DENY" 'grep -qi "^x-frame-options: deny" <<<"$hdrs"'
   check "index.html not cached" 'grep -qi "^cache-control: no-cache" <<<"$hdrs"'
@@ -108,9 +108,9 @@ verify() {
   check "Mailpit inbox opens with its login" \
     'curl -fsS -u "$MAILPIT_UI_USER:$MAILPIT_UI_PASSWORD" "http://127.0.0.1:${MAILPIT_HOST_PORT:-8025}/api/v1/messages" >/dev/null'
   check "API delivers e-mail over SMTP" \
-    '"${COMPOSE[@]}" logs api 2>/dev/null | grep -q "e-mail delivery via SMTP mailpit:1025"'
+    '"${COMPOSE[@]}" logs api 2>/dev/null | grep "e-mail delivery via SMTP mailpit:1025" >/dev/null'
   check "database port not published" \
-    '! "${COMPOSE[@]}" port mysql 3306 2>/dev/null | grep -qE ":[1-9][0-9]*$"'
+    '! "${COMPOSE[@]}" port mysql 3306 2>/dev/null | grep -E ":[1-9][0-9]*$" >/dev/null'
   [ $fail = 0 ] || die "verification failed — consider ./staging.sh rollback"
   echo "Verification passed."
 }
