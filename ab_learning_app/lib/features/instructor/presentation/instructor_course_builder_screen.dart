@@ -75,27 +75,14 @@ class _InstructorCourseBuilderScreenState
       (lesson['question_count'] as num?)?.toInt() ?? 0;
 
   Future<void> _addQuizLesson(Map<String, dynamic> section) async {
-    final title = TextEditingController();
-    final accepted = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('เพิ่มแบบทดสอบ'),
-              content: TextField(
-                  key: const Key('quiz-lesson-title'),
-                  controller: title,
-                  decoration: const InputDecoration(labelText: 'ชื่อแบบทดสอบ')),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('ยกเลิก')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('สร้างและเขียนคำถาม'))
-              ],
-            ));
-    final name = title.text.trim();
-    title.dispose();
-    if (accepted != true || name.isEmpty) return;
+    // The dialog owns its text controller: disposing one here while the
+    // dialog's closing animation still renders the field is an error.
+    final name = (await showDialog<String>(
+                context: context,
+                builder: (context) => const _QuizLessonNameDialog()) ??
+            '')
+        .trim();
+    if (name.isEmpty || !mounted) return;
     Map<String, dynamic>? lesson;
     await _perform(() async {
       final lessons = section['lessons'] as List<dynamic>? ?? const [];
@@ -359,6 +346,43 @@ class _InstructorCourseBuilderScreenState
                   if (course?['status'] == 'published')
                     const Text('คอร์สนี้เผยแพร่แล้ว'),
                 ]),
+    );
+  }
+}
+
+class _QuizLessonNameDialog extends StatefulWidget {
+  const _QuizLessonNameDialog();
+
+  @override
+  State<_QuizLessonNameDialog> createState() => _QuizLessonNameDialogState();
+}
+
+class _QuizLessonNameDialogState extends State<_QuizLessonNameDialog> {
+  final _title = TextEditingController();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('เพิ่มแบบทดสอบ'),
+      content: TextField(
+          key: const Key('quiz-lesson-title'),
+          controller: _title,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'ชื่อแบบทดสอบ')),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('ยกเลิก')),
+        FilledButton(
+            onPressed: () => Navigator.pop(context, _title.text),
+            child: const Text('สร้างและเขียนคำถาม')),
+      ],
     );
   }
 }

@@ -100,8 +100,9 @@ class QuestionDraft {
 
   String? validate() {
     if (question.trim().isEmpty) return 'กรุณาใส่คำถาม';
-    if (question.trim().runes.length > 2000)
+    if (question.trim().runes.length > 2000) {
       return 'คำถามยาวเกิน 2000 ตัวอักษร';
+    }
     if (choices.length < minChoices || choices.length > maxChoices) {
       return 'ต้องมีตัวเลือก $minChoices–$maxChoices ข้อ';
     }
@@ -112,8 +113,9 @@ class QuestionDraft {
     if (correctIndex < 0 || correctIndex >= choices.length) {
       return 'เลือกคำตอบที่ถูกต้อง';
     }
-    if (skillTag.trim().runes.length > 100)
+    if (skillTag.trim().runes.length > 100) {
       return 'ชื่อทักษะยาวเกิน 100 ตัวอักษร';
+    }
     return null;
   }
 

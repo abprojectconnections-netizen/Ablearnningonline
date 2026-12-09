@@ -215,7 +215,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
             onChanged: (v) => q.question = v,
           ),
           const SizedBox(height: 8),
-          Text('ตัวเลือก (เลือกวงกลมหน้าคำตอบที่ถูก)',
+          const Text('ตัวเลือก (เลือกวงกลมหน้าคำตอบที่ถูก)',
               style: AppTypography.caption),
           RadioGroup<int>(
             groupValue: q.correctIndex,
