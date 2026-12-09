@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../network/api_client.dart';
 import '../network/mock_api_client.dart';
 import '../network/dio_api_client.dart';
+import '../network/rest_client.dart';
 import '../storage/token_storage.dart';
+import 'app_dependencies.dart';
 
 /// ---------------------------------------------------------------------
 /// SINGLE SWITCH POINT: mock vs real backend
@@ -12,14 +14,14 @@ import '../storage/token_storage.dart';
 final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
   const useMockApi = bool.fromEnvironment('USE_MOCK_API', defaultValue: false);
   if (useMockApi) return MockApiClient();
-  return DioApiClient(
-    baseUrl: const String.fromEnvironment(
-      'API_BASE_URL',
-      defaultValue: 'http://localhost:8080/api/v1',
-    ),
-    tokenStorage: ref.watch(tokenStorageProvider),
-  );
+  return DioApiClient(client: ref.watch(restClientProvider));
 });
+
+/// The app's one HTTP client. Riverpod screens (via [apiClientProvider]) and
+/// the feature repositories in [AppDependencies] share this instance, so base
+/// URL, timeouts and auth headers are configured in exactly one place.
+final Provider<RestClient> restClientProvider =
+    Provider<RestClient>((ref) => AppDependencies.apiClient);
 
 final Provider<TokenStorage> tokenStorageProvider =
     Provider<TokenStorage>((ref) {

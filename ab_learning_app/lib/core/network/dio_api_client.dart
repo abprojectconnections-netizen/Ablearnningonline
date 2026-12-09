@@ -1,42 +1,20 @@
 import 'package:dio/dio.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
-import '../storage/token_storage.dart';
+import 'rest_client.dart';
 
 /// Real implementation of [ApiClient] for the Go backend. Endpoint paths
 /// match `05-openapi.yaml` and the corresponding backend handlers.
 ///
-/// Auth is a request interceptor that reads [TokenStorage] fresh on every
-/// call — NOT a token baked into [BaseOptions] at construction time. This
-/// matters: this client is built once (in `providers.dart`) before login
-/// ever happens, so a static header would always be empty. Reading storage
-/// per-request means the very next call after `login()` succeeds is
-/// already authenticated, with no need to rebuild the client.
+/// Transport is the app's single [RestClient]: the same [Dio] instance, base
+/// URL (`ApiConfig.baseUrl`), timeouts and `Bearer` interceptor that every
+/// feature repository uses. The interceptor reads the token store on each
+/// request, so the call right after login is already authenticated, and
+/// there is only one place to change HTTP behaviour for the whole app.
 class DioApiClient implements ApiClient {
-  DioApiClient({required String baseUrl, required TokenStorage tokenStorage})
-      : _tokenStorage = tokenStorage,
-        _dio = Dio(
-          BaseOptions(
-            baseUrl: baseUrl,
-            connectTimeout: const Duration(seconds: 10),
-            receiveTimeout: const Duration(seconds: 10),
-          ),
-        ) {
-    _dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          final String? token = await _tokenStorage.readAccessToken();
-          if (token != null && token.isNotEmpty) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-          handler.next(options);
-        },
-      ),
-    );
-  }
+  DioApiClient({required RestClient client}) : _dio = client.dio;
 
   final Dio _dio;
-  final TokenStorage _tokenStorage;
 
   @override
   Future<Map<String, dynamic>> login({
