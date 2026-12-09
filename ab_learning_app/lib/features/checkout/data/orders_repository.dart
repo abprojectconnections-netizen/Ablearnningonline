@@ -68,6 +68,10 @@ abstract class OrdersRepository {
     required String method,
     required String idempotencyKey,
   });
+
+  /// The order as the server sees it now, or null when it cannot be read.
+  /// Used after the buyer comes back from the payment page.
+  Future<PaidOrder?> fetchOrder(String code);
 }
 
 class ApiOrdersRepository implements OrdersRepository {
@@ -122,6 +126,22 @@ class ApiOrdersRepository implements OrdersRepository {
       return const CheckoutResult.failure(CheckoutFailure.failed);
     }
   }
+
+  @override
+  Future<PaidOrder?> fetchOrder(String code) async {
+    try {
+      final res = await _client.dio.get<Map<String, dynamic>>(
+        '/orders/${Uri.encodeComponent(code)}',
+      );
+      return PaidOrder.fromJson(res.data ?? const {});
+    } on DioException catch (e) {
+      debugPrint('order $code: ${e.response?.statusCode ?? e.type}');
+      return null;
+    } on Object catch (e) {
+      debugPrint('order $code returned an unexpected body: $e');
+      return null;
+    }
+  }
 }
 
 /// Offline stand-in (`USE_MOCK_AUTH`, tests): the screen's demo flow runs.
@@ -138,4 +158,7 @@ class OfflineOrdersRepository implements OrdersRepository {
     required String idempotencyKey,
   }) async =>
       const CheckoutResult.failure(CheckoutFailure.failed);
+
+  @override
+  Future<PaidOrder?> fetchOrder(String code) async => null;
 }

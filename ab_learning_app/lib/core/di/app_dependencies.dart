@@ -18,6 +18,7 @@ import '../../features/quiz/data/quiz_repository.dart';
 import '../../features/reviews/data/reviews_repository.dart';
 import '../../features/tutor/data/tutor_repository.dart';
 import '../../features/wallet/data/wallet_repository.dart';
+import '../navigation/open_payment_page.dart';
 import '../network/rest_client.dart';
 import '../network/api_config.dart';
 import '../network/token_store.dart';
@@ -46,6 +47,7 @@ class AppDependencies {
   static TalentRepository? _talent;
   static PayoutsRepository? _payouts;
   static AssignmentsRepository? _assignments;
+  static PaymentPageOpener? _paymentPage;
 
   /// One client (and token store) shared by every API repository.
   static RestClient get apiClient =>
@@ -69,6 +71,12 @@ class AppDependencies {
           : ApiCatalogRepository(apiClient);
 
   static set catalogRepository(CatalogRepository value) => _catalog = value;
+
+  /// Opens the hosted payment page (Stripe Checkout, test mode).
+  static PaymentPageOpener get paymentPageOpener =>
+      _paymentPage ?? openPaymentPage;
+
+  static set paymentPageOpener(PaymentPageOpener value) => _paymentPage = value;
 
   static OrdersRepository get ordersRepository =>
       _orders ??= ApiConfig.useMockAuth
@@ -214,5 +222,6 @@ class AppDependencies {
     _talent = null;
     _payouts = null;
     _assignments = null;
+    _paymentPage = null;
   }
 }

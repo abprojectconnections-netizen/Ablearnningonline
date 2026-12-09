@@ -155,23 +155,35 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
     if (order.awaitsPaymentPage) {
-      await _goToPaymentPage(order.paymentUrl!);
+      await _goToPaymentPage(api.title, order);
       return;
     }
     await _showSuccess(api.title, order.code);
   }
 
-  /// Stripe test mode: the buyer pays on Stripe's page and comes back to
-  /// the app; the course unlocks when the server receives the webhook.
-  Future<void> _goToPaymentPage(String url) async {
-    final opened = await openPaymentPage(url);
+  /// Stripe test mode: the buyer pays on Stripe's page and the server marks
+  /// the order paid when the webhook arrives. On the web the page replaces
+  /// the app; on mobile and desktop it opens in the system browser and the
+  /// app waits here, re-checking the order when the buyer comes back.
+  Future<void> _goToPaymentPage(String courseTitle, PaidOrder order) async {
+    final opened = await AppDependencies.paymentPageOpener(order.paymentUrl!);
     if (!mounted) return;
-    final message = opened
-        ? 'กำลังไปหน้าชำระเงิน Stripe (โหมดทดสอบ)'
-        : 'เปิดหน้าชำระเงินบนอุปกรณ์นี้ไม่ได้ กรุณาชำระผ่านเว็บ';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+    if (!opened || paymentPageLeavesApp) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(opened
+              ? 'กำลังไปหน้าชำระเงิน Stripe (โหมดทดสอบ)'
+              : 'เปิดหน้าชำระเงินบนอุปกรณ์นี้ไม่ได้ กรุณาชำระผ่านเว็บ'),
+        ),
+      );
+      return;
+    }
+    final paid = await showDialog<PaidOrder>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _AwaitPaymentDialog(order: order),
     );
+    if (paid != null && mounted) await _showSuccess(courseTitle, paid.code);
   }
 
   Future<void> _pay(Course course) async {
@@ -510,6 +522,107 @@ class _MethodDetails {
   final String subtitle;
   final IconData icon;
   final String? tag;
+}
+
+/// Shown while the buyer pays in the system browser. Checks the order when
+/// the app comes back to the foreground and when the buyer asks; pops with
+/// the paid order, or null when the buyer closes it.
+class _AwaitPaymentDialog extends StatefulWidget {
+  const _AwaitPaymentDialog({required this.order});
+
+  final PaidOrder order;
+
+  @override
+  State<_AwaitPaymentDialog> createState() => _AwaitPaymentDialogState();
+}
+
+class _AwaitPaymentDialogState extends State<_AwaitPaymentDialog> {
+  late final AppLifecycleListener _lifecycle;
+  bool _checking = false;
+  String? _note;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _check);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    final order =
+        await AppDependencies.ordersRepository.fetchOrder(widget.order.code);
+    if (!mounted) return;
+    if (order != null && order.isPaid) {
+      Navigator.pop(context, order);
+      return;
+    }
+    setState(() {
+      _checking = false;
+      _note = switch (order?.status) {
+        null => 'ตรวจสอบสถานะไม่ได้ กรุณาลองใหม่อีกครั้ง',
+        'failed' ||
+        'cancelled' =>
+          'การชำระเงินไม่สำเร็จ กรุณาสั่งซื้อใหม่อีกครั้ง',
+        _ =>
+          'ยังไม่ได้รับการชำระเงิน หากชำระแล้วโปรดรอสักครู่แล้วตรวจสอบอีกครั้ง',
+      };
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      icon:
+          const Icon(Icons.open_in_browser, color: AppColors.primary, size: 40),
+      title: const Text('ชำระเงินในเบราว์เซอร์'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'ชำระเงินบนหน้า Stripe (โหมดทดสอบ) แล้วกลับมาที่แอป '
+            'ระบบจะตรวจสอบสถานะให้อัตโนมัติ',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text('เลขที่คำสั่งซื้อ: ${widget.order.code}',
+              style:
+                  AppTypography.micro.copyWith(color: AppColors.textSecondary)),
+          if (_note != null) ...[
+            const SizedBox(height: 12),
+            Text(_note!,
+                key: const Key('await-payment-note'),
+                textAlign: TextAlign.center,
+                style: AppTypography.caption
+                    .copyWith(color: AppColors.textSecondary)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _checking ? null : () => Navigator.pop(context),
+          child: const Text('ปิด'),
+        ),
+        FilledButton(
+          key: const Key('await-payment-check'),
+          onPressed: _checking ? null : _check,
+          child: _checking
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('ตรวจสอบสถานะการชำระเงิน'),
+        ),
+      ],
+    );
+  }
 }
 
 class _PaymentMethodTile extends StatelessWidget {

@@ -105,6 +105,18 @@ class _FakeOrders implements OrdersRepository {
     calls.add('$courseId:$method:$idempotencyKey');
     return result;
   }
+
+  /// What [fetchOrder] answers, in order; the last one repeats.
+  List<PaidOrder?> fetched = const [];
+  final fetchedCodes = <String>[];
+
+  @override
+  Future<PaidOrder?> fetchOrder(String code) async {
+    fetchedCodes.add(code);
+    if (fetched.isEmpty) return null;
+    final i = fetchedCodes.length - 1;
+    return i < fetched.length ? fetched[i] : fetched.last;
+  }
 }
 
 Widget _app() => MaterialApp.router(
@@ -189,6 +201,22 @@ void main() {
       expect(t.adapter.requests, hasLength(1));
     });
 
+    test('reads an order back by its code', () async {
+      final t = _setup(
+        (_) =>
+            _json('{"order_code":"ORD-3","status":"paid","grand_total":1000}'),
+      );
+      final o = await t.repo.fetchOrder('ORD-3');
+      expect(o!.isPaid, isTrue);
+      expect(t.adapter.requests.single.path, '/orders/ORD-3');
+      expect(t.adapter.requests.single.method, 'GET');
+    });
+
+    test('an unreadable order is null', () async {
+      final t = _setup((_) => _json('{"error":{"code":"NOT_FOUND"}}', 404));
+      expect(await t.repo.fetchOrder('ORD-X'), isNull);
+    });
+
     test('maps HTTP errors to a failure', () async {
       Future<CheckoutFailure?> failure(int status) async {
         final t = _setup((_) => _json('{"message":"x"}', status));
@@ -268,14 +296,19 @@ void main() {
       expect(find.text('CURRICULUM'), findsNothing);
     });
 
-    testWidgets('a Stripe order explains where to pay', (tester) async {
-      orders.result = const CheckoutResult.success(
-        PaidOrder(
-          code: 'ORD-S',
-          status: 'pending',
-          paymentUrl: 'https://checkout.stripe.com/c/pay/cs_test_1',
-        ),
-      );
+    const stripeOrder = PaidOrder(
+      code: 'ORD-S',
+      status: 'pending',
+      paymentUrl: 'https://checkout.stripe.com/c/pay/cs_test_1',
+    );
+
+    testWidgets('a payment page that cannot open says so', (tester) async {
+      orders.result = const CheckoutResult.success(stripeOrder);
+      final opened = <String>[];
+      AppDependencies.paymentPageOpener = (url) async {
+        opened.add(url);
+        return false;
+      };
       useViewport(tester, mobileSize);
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
@@ -284,12 +317,67 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Tests run on the VM, where the page cannot be opened from the app.
+      expect(opened, [stripeOrder.paymentUrl]);
       expect(
         find.text('เปิดหน้าชำระเงินบนอุปกรณ์นี้ไม่ได้ กรุณาชำระผ่านเว็บ'),
         findsOneWidget,
       );
       expect(find.text('ชำระเงินสำเร็จ'), findsNothing);
+    });
+
+    testWidgets('the page opens in the browser and the app waits for payment',
+        (tester) async {
+      orders.result = const CheckoutResult.success(stripeOrder);
+      orders.fetched = const [
+        PaidOrder(code: 'ORD-S', status: 'pending'),
+        PaidOrder(code: 'ORD-S', status: 'paid', total: 1000),
+      ];
+      AppDependencies.paymentPageOpener = (_) async => true;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('ชำระเงิน ฿1,000'));
+      await tester.pumpAndSettle();
+
+      // Mobile and desktop keep the app open while the browser shows Stripe.
+      expect(find.text('ชำระเงินในเบราว์เซอร์'), findsOneWidget);
+      expect(find.text('ชำระเงินสำเร็จ'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('await-payment-check')));
+      await tester.pumpAndSettle();
+      expect(orders.fetchedCodes, ['ORD-S']);
+      expect(find.textContaining('ยังไม่ได้รับการชำระเงิน'), findsOneWidget);
+
+      // Coming back from the browser checks again on its own.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(orders.fetchedCodes, ['ORD-S', 'ORD-S']);
+      expect(find.text('ชำระเงินสำเร็จ'), findsOneWidget);
+      expect(find.textContaining('ORD-S'), findsOneWidget);
+    });
+
+    testWidgets('closing the wait leaves the learner on the payment screen',
+        (tester) async {
+      orders.result = const CheckoutResult.success(stripeOrder);
+      AppDependencies.paymentPageOpener = (_) async => true;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('ชำระเงิน ฿1,000'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('await-payment-check')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('ตรวจสอบสถานะไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
+
+      await tester.tap(find.text('ปิด'));
+      await tester.pumpAndSettle();
+      expect(find.text('ชำระเงินในเบราว์เซอร์'), findsNothing);
+      expect(find.textContaining('ชำระเงิน ฿1,000'), findsOneWidget);
     });
 
     testWidgets('owning the course already goes straight to it',
