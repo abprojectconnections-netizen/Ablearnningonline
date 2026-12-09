@@ -201,6 +201,30 @@ class DioApiClient implements ApiClient {
       _postMap('/instructor/courses/$id/submit', const {});
 
   @override
+  Future<Map<String, dynamic>?> getInstructorLessonQuiz(int lessonId) async {
+    try {
+      final Response<Map<String, dynamic>> response =
+          await _dio.get('/instructor/lessons/$lessonId/quiz');
+      return response.data;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      throw _mapDioError(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveInstructorLessonQuiz(
+      int lessonId, Map<String, dynamic> body) async {
+    try {
+      final Response<Map<String, dynamic>> response =
+          await _dio.put('/instructor/lessons/$lessonId/quiz', data: body);
+      return response.data ?? <String, dynamic>{};
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  @override
   Future<List<dynamic>> getCategories() => _getList('/categories');
 
   @override

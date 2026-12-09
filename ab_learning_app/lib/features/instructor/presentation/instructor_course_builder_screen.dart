@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/theme/typography.dart';
+import 'quiz_editor_screen.dart';
 
 class InstructorCourseBuilderScreen extends ConsumerStatefulWidget {
   const InstructorCourseBuilderScreen({required this.courseId, super.key});
@@ -65,8 +66,70 @@ class _InstructorCourseBuilderScreenState
     return lessons.isNotEmpty &&
         lessons.every((lesson) =>
             lesson['type'] != 'video' ||
-            (lesson['video_url'] as String? ?? '').isNotEmpty);
+            (lesson['video_url'] as String? ?? '').isNotEmpty) &&
+        lessons.every(
+            (lesson) => lesson['type'] != 'quiz' || _questionCount(lesson) > 0);
   }
+
+  static int _questionCount(Map<String, dynamic> lesson) =>
+      (lesson['question_count'] as num?)?.toInt() ?? 0;
+
+  Future<void> _addQuizLesson(Map<String, dynamic> section) async {
+    final title = TextEditingController();
+    final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('เพิ่มแบบทดสอบ'),
+              content: TextField(
+                  key: const Key('quiz-lesson-title'),
+                  controller: title,
+                  decoration: const InputDecoration(labelText: 'ชื่อแบบทดสอบ')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('ยกเลิก')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('สร้างและเขียนคำถาม'))
+              ],
+            ));
+    final name = title.text.trim();
+    title.dispose();
+    if (accepted != true || name.isEmpty) return;
+    Map<String, dynamic>? lesson;
+    await _perform(() async {
+      final lessons = section['lessons'] as List<dynamic>? ?? const [];
+      lesson = await ref.read(apiClientProvider).createInstructorLesson({
+        'section_id': (section['id'] as num).toInt(),
+        'title': name,
+        'type': 'quiz',
+        'duration_seconds': 0,
+        'is_preview': false,
+        'sort_order': lessons.length + 1,
+      });
+    });
+    final created = lesson;
+    if (created != null && mounted && _error == null) {
+      await _openQuiz(created);
+    }
+  }
+
+  Future<void> _openQuiz(Map<String, dynamic> lesson) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => QuizEditorScreen(
+              lessonId: (lesson['id'] as num).toInt(),
+              lessonTitle: '${lesson['title'] ?? ''}',
+              editable: _editable,
+            )));
+    if (saved == true && mounted) await _load();
+  }
+
+  static IconData _lessonIcon(String? type) => switch (type) {
+        'quiz' => Icons.quiz_outlined,
+        'article' => Icons.article_outlined,
+        'project' => Icons.assignment_outlined,
+        _ => Icons.play_circle_outline,
+      };
 
   Future<void> _addSection() async {
     final title = TextEditingController();
@@ -227,6 +290,8 @@ class _InstructorCourseBuilderScreenState
                   for (final section in sections)
                     Card(
                         child: ExpansionTile(
+                      key: PageStorageKey('section-${section['id']}'),
+                      initiallyExpanded: true,
                       title: Text('${section['title'] ?? 'บทเรียน'}'),
                       subtitle: Text(
                           '${(section['lessons'] as List<dynamic>? ?? const []).length} บทเรียน'),
@@ -235,25 +300,46 @@ class _InstructorCourseBuilderScreenState
                             in (section['lessons'] as List<dynamic>? ??
                                 const []))
                           ListTile(
-                              leading: const Icon(Icons.play_circle_outline),
-                              title: Text('${lesson['title'] ?? ''}')),
+                              leading:
+                                  Icon(_lessonIcon(lesson['type'] as String?)),
+                              title: Text('${lesson['title'] ?? ''}'),
+                              subtitle: lesson['type'] == 'quiz'
+                                  ? Text(_questionCount(lesson) > 0
+                                      ? '${_questionCount(lesson)} คำถาม'
+                                      : 'ยังไม่มีคำถาม')
+                                  : null,
+                              trailing: lesson['type'] == 'quiz'
+                                  ? const Icon(Icons.chevron_right)
+                                  : null,
+                              onTap: lesson['type'] == 'quiz' && !_busy
+                                  ? () => _openQuiz(
+                                      (lesson as Map).cast<String, dynamic>())
+                                  : null),
                         if (_editable)
                           Align(
                               alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _addVideoLesson(section),
-                                  icon:
-                                      const Icon(Icons.video_library_outlined),
-                                  label: const Text('เพิ่มวิดีโอ'))),
+                              child: Wrap(spacing: 4, children: [
+                                TextButton.icon(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _addQuizLesson(section),
+                                    icon: const Icon(Icons.quiz_outlined),
+                                    label: const Text('เพิ่มแบบทดสอบ')),
+                                TextButton.icon(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _addVideoLesson(section),
+                                    icon: const Icon(
+                                        Icons.video_library_outlined),
+                                    label: const Text('เพิ่มวิดีโอ')),
+                              ])),
                       ],
                     )),
                   if (_editable && !_readyToSubmit)
                     const Padding(
                         padding: EdgeInsets.only(top: 12),
                         child: Text(
-                            'เพิ่มวิดีโอบทเรียนอย่างน้อยหนึ่งรายการก่อนส่งตรวจสอบ')),
+                            'ก่อนส่งตรวจสอบ: ต้องมีบทเรียนอย่างน้อยหนึ่งรายการ ทุกวิดีโอต้องอัปโหลดแล้ว และทุกแบบทดสอบต้องมีคำถาม')),
                   if (_editable)
                     Padding(
                         padding: const EdgeInsets.only(top: 16),

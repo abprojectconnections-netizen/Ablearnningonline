@@ -101,6 +101,26 @@ func TestInstructorQuizAuthoringAgainstMySQL(t *testing.T) {
 		t.Fatalf("after two saves: %d quizzes, %d questions", quizzes, questions)
 	}
 
+	// The builder view shows how many questions each quiz lesson has.
+	var built struct {
+		Sections []struct {
+			Lessons []struct {
+				ID            int64 `json:"id"`
+				QuestionCount int   `json:"question_count"`
+			} `json:"lessons"`
+		} `json:"sections"`
+	}
+	a.must(http.StatusOK, "GET", cpath, inst, nil, &built)
+	counted := false
+	for _, l := range built.Sections[0].Lessons {
+		if l.ID == quizLesson.ID {
+			counted = l.QuestionCount == 2
+		}
+	}
+	if !counted {
+		t.Fatalf("question_count missing from the builder view: %+v", built)
+	}
+
 	// Submit → approve → learner enrolls (free) and takes the quiz.
 	a.must(http.StatusOK, "POST", cpath+"/submit", inst, nil, nil)
 	a.must(http.StatusOK, "POST", fmt.Sprintf("/api/v1/admin/courses/%d/approve", course.ID), admin, nil, nil)

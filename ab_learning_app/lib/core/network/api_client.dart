@@ -64,6 +64,15 @@ abstract class ApiClient {
       {required List<int> bytes, required String filename});
   Future<Map<String, dynamic>> submitInstructorCourse(int id);
 
+  /// GET /api/v1/instructor/lessons/{id}/quiz — the lesson's quiz with
+  /// correct answers, or `null` when the lesson has no quiz yet (404).
+  Future<Map<String, dynamic>?> getInstructorLessonQuiz(int lessonId);
+
+  /// PUT /api/v1/instructor/lessons/{id}/quiz — creates or replaces the
+  /// whole quiz (title, pass_score_pct, questions).
+  Future<Map<String, dynamic>> saveInstructorLessonQuiz(
+      int lessonId, Map<String, dynamic> body);
+
   Future<List<dynamic>> getCategories();
   Future<List<dynamic>> getCourses({String? query, int page = 1});
 

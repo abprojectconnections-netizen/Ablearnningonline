@@ -89,7 +89,8 @@ func (r *Repository) GetCourse(instrID, id int64) (Course, error) {
 func (r *Repository) sections(courseID int64) ([]Section, error) {
 	rows, err := r.db.Query(`
 		SELECT s.id, s.course_id, s.title, s.sort_order,
-		       l.id, l.title, l.type, COALESCE(l.video_url,''), l.duration_seconds, l.is_preview, l.sort_order
+		       l.id, l.title, l.type, COALESCE(l.video_url,''), l.duration_seconds, l.is_preview, l.sort_order,
+		       (SELECT COUNT(*) FROM quizzes q JOIN quiz_questions qq ON qq.quiz_id = q.id WHERE q.lesson_id = l.id)
 		FROM course_sections s LEFT JOIN lessons l ON l.section_id = s.id
 		WHERE s.course_id = ? ORDER BY s.sort_order, s.id, l.sort_order, l.id`, courseID)
 	if err != nil {
@@ -100,10 +101,10 @@ func (r *Repository) sections(courseID int64) ([]Section, error) {
 	idx := map[int64]int{}
 	for rows.Next() {
 		var s Section
-		var lid, dur, lsort sql.NullInt64
+		var lid, dur, lsort, qcount sql.NullInt64
 		var ltitle, ltype, lurl sql.NullString
 		var prev sql.NullBool
-		if err := rows.Scan(&s.ID, &s.CourseID, &s.Title, &s.SortOrder, &lid, &ltitle, &ltype, &lurl, &dur, &prev, &lsort); err != nil {
+		if err := rows.Scan(&s.ID, &s.CourseID, &s.Title, &s.SortOrder, &lid, &ltitle, &ltype, &lurl, &dur, &prev, &lsort, &qcount); err != nil {
 			return nil, err
 		}
 		i, ok := idx[s.ID]
@@ -116,7 +117,7 @@ func (r *Repository) sections(courseID int64) ([]Section, error) {
 		if lid.Valid {
 			out[i].Lessons = append(out[i].Lessons, Lesson{ID: lid.Int64, SectionID: s.ID, Title: ltitle.String,
 				Type: ltype.String, VideoURL: lurl.String, DurationSeconds: int(dur.Int64),
-				IsPreview: prev.Bool, SortOrder: int(lsort.Int64)})
+				IsPreview: prev.Bool, SortOrder: int(lsort.Int64), QuestionCount: int(qcount.Int64)})
 		}
 	}
 	return out, rows.Err()

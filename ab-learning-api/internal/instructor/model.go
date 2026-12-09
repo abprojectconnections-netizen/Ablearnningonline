@@ -24,6 +24,8 @@ type Lesson struct {
 	DurationSeconds int    `json:"duration_seconds"`
 	IsPreview       bool   `json:"is_preview"`
 	SortOrder       int    `json:"sort_order"`
+	// QuestionCount is the number of authored questions (quiz lessons).
+	QuestionCount int `json:"question_count"`
 }
 
 type Section struct {

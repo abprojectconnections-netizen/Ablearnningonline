@@ -492,6 +492,38 @@ class MockApiClient implements ApiClient {
     return Map<String, dynamic>.from(course);
   }
 
+  final Map<int, Map<String, dynamic>> _mockQuizzes = {};
+
+  @override
+  Future<Map<String, dynamic>?> getInstructorLessonQuiz(int lessonId) async {
+    await Future<void>.delayed(_latency);
+    final quiz = _mockQuizzes[lessonId];
+    return quiz == null ? null : Map<String, dynamic>.from(quiz);
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveInstructorLessonQuiz(
+      int lessonId, Map<String, dynamic> body) async {
+    await Future<void>.delayed(_latency);
+    final quiz = <String, dynamic>{
+      'id': _mockQuizzes[lessonId]?['id'] ?? _nextMockId++,
+      'lesson_id': lessonId,
+      ...body,
+    };
+    _mockQuizzes[lessonId] = quiz;
+    final count = (body['questions'] as List<dynamic>? ?? const []).length;
+    for (final course in _mockCourses) {
+      for (final section in (course['sections'] as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>()) {
+        for (final lesson in (section['lessons'] as List<dynamic>? ?? const [])
+            .cast<Map<String, dynamic>>()) {
+          if (lesson['id'] == lessonId) lesson['question_count'] = count;
+        }
+      }
+    }
+    return Map<String, dynamic>.from(quiz);
+  }
+
   @override
   Future<List<dynamic>> getCategories() async {
     await Future<void>.delayed(_latency);

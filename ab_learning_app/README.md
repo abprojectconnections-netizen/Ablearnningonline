@@ -70,23 +70,17 @@ from the JWT's `role` claim) decides everything downstream:
 - **Auth flow** — `AuthController` (Riverpod `StateNotifier`) → `go_router`
   redirect → `HomeScreen`. Tokens persist via `flutter_secure_storage`.
 
-## Switching from mock to the real Go backend
+## Real API, mock API and the HTTP client
 
-Everything depends on the `ApiClient` interface
-(`lib/core/network/api_client.dart`), never on `MockApiClient` directly.
-Once the backend in `06-project-structure.md` is deployed, change exactly
-one line in `lib/core/di/providers.dart`:
+The real Go API is the default (`API_BASE_URL`, default
+`http://localhost:8080/api/v1`). `--dart-define=USE_MOCK_API=true` switches
+the Riverpod `ApiClient` to `MockApiClient` for UI-only demos.
 
-```dart
-final apiClientProvider = Provider<ApiClient>((ref) {
-  return DioApiClient(baseUrl: 'https://api.ablearning.co/api/v1');
-  // was: return MockApiClient();
-});
-```
-
-`DioApiClient` (already written, in the same folder) implements the same
-interface and maps errors to the same `ApiException` shape, so no feature,
-repository, or screen code needs to change.
+There is one HTTP client: `RestClient` (`lib/core/network/rest_client.dart`)
+owns the Dio instance, base URL, timeouts and the Bearer-token interceptor.
+Feature repositories (`AppDependencies`) and the Riverpod `DioApiClient`
+both send through it, and every API error reaches the UI as a
+`RestException` whose `message` (and `toString()`) is safe to show.
 
 ## Adding the next screen
 
