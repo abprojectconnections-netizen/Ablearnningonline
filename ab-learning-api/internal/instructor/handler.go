@@ -32,6 +32,9 @@ func Register(mux *http.ServeMux, guard middleware.Guard, svc *Service, up Uploa
 	mux.Handle("POST /api/v1/lessons", inst(h.createLesson))
 	mux.Handle("PUT /api/v1/lessons/{id}", inst(h.updateLesson))
 	mux.Handle("DELETE /api/v1/lessons/{id}", inst(h.deleteLesson))
+	mux.Handle("GET /api/v1/instructor/lessons/{id}/quiz", inst(h.getQuiz))
+	mux.Handle("PUT /api/v1/instructor/lessons/{id}/quiz", inst(h.saveQuiz))
+	mux.Handle("DELETE /api/v1/instructor/lessons/{id}/quiz", inst(h.deleteQuiz))
 
 	mux.Handle("POST /api/v1/instructor/uploads/video", inst(func(w http.ResponseWriter, r *http.Request) { h.upload(w, r, "video") }))
 	mux.Handle("POST /api/v1/instructor/uploads/image", inst(func(w http.ResponseWriter, r *http.Request) { h.upload(w, r, "image") }))
@@ -256,4 +259,50 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, which string) {
 		return
 	}
 	httpx.JSON(w, status, res)
+}
+
+func (h *Handler) getQuiz(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(r, "id")
+	if !ok {
+		httpx.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	q, err := h.svc.GetLessonQuiz(uid(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, q)
+}
+
+func (h *Handler) saveQuiz(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(r, "id")
+	if !ok {
+		httpx.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var in QuizInput
+	if err := httpx.Decode(w, r, &in); err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	q, err := h.svc.SaveLessonQuiz(uid(r), id, in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, q)
+}
+
+func (h *Handler) deleteQuiz(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(r, "id")
+	if !ok {
+		httpx.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	if err := h.svc.DeleteLessonQuiz(uid(r), id); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

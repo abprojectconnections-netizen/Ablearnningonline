@@ -153,9 +153,16 @@ func (r *Repository) UpdateCourse(id int64, in CourseInput) error {
 	return err
 }
 
+// DeleteCourse removes the course; its quizzes go first because
+// quizzes.lesson_id does not cascade from lessons.
 func (r *Repository) DeleteCourse(id int64) error {
-	_, err := r.db.Exec(`DELETE FROM courses WHERE id = ?`, id)
-	return err
+	return r.inTx(func(tx *sql.Tx) error {
+		if err := deleteQuizzesWhere(tx, quizzesOfCourse, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM courses WHERE id = ?`, id)
+		return err
+	})
 }
 
 func (r *Repository) SetStatus(id int64, status string) error {
@@ -220,8 +227,13 @@ func (r *Repository) UpdateSection(id int64, in SectionInput) error {
 }
 
 func (r *Repository) DeleteSection(id int64) error {
-	_, err := r.db.Exec(`DELETE FROM course_sections WHERE id = ?`, id)
-	return err
+	return r.inTx(func(tx *sql.Tx) error {
+		if err := deleteQuizzesWhere(tx, quizzesOfSection, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM course_sections WHERE id = ?`, id)
+		return err
+	})
 }
 
 func (r *Repository) CreateLesson(in LessonInput) (Lesson, error) {
@@ -246,8 +258,13 @@ func (r *Repository) UpdateLesson(id int64, in LessonInput) error {
 }
 
 func (r *Repository) DeleteLesson(id int64) error {
-	_, err := r.db.Exec(`DELETE FROM lessons WHERE id = ?`, id)
-	return err
+	return r.inTx(func(tx *sql.Tx) error {
+		if err := deleteQuizzesWhere(tx, quizzesOfLesson, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM lessons WHERE id = ?`, id)
+		return err
+	})
 }
 
 // RecomputeDuration keeps courses.duration_minutes in sync with its lessons.

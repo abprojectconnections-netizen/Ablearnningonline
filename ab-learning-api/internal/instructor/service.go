@@ -215,6 +215,13 @@ func (s *Service) Submit(userID, courseID int64) (Course, error) {
 	if missing > 0 {
 		return Course{}, invalid(fmt.Sprintf("%d video lesson(s) have no uploaded video", missing))
 	}
+	noQuiz, err := s.repo.QuizzesMissingQuestions(courseID)
+	if err != nil {
+		return Course{}, err
+	}
+	if noQuiz > 0 {
+		return Course{}, invalid(fmt.Sprintf("%d quiz lesson(s) have no questions", noQuiz))
+	}
 	if err := s.repo.SetStatus(courseID, "pending_review"); err != nil {
 		return Course{}, err
 	}
@@ -318,6 +325,12 @@ func (s *Service) UpdateLesson(userID, lessonID int64, in LessonInput) error {
 	m, err := s.repo.CourseMetaByLesson(lessonID)
 	if err := s.ownedEditable(id, m, err); err != nil {
 		return err
+	}
+	if in.Type != "quiz" {
+		// The lesson stops being a quiz: its questions would never be shown.
+		if err := s.repo.DeleteLessonQuizzes(lessonID); err != nil {
+			return err
+		}
 	}
 	if err := s.repo.UpdateLesson(lessonID, in); err != nil {
 		return err

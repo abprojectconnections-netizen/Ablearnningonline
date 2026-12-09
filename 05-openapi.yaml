@@ -36,6 +36,36 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    AuthoredQuizInput:
+      type: object
+      required: [title, questions]
+      properties:
+        title: { type: string, maxLength: 200 }
+        pass_score_pct: { type: number, minimum: 1, maximum: 100, default: 70 }
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [question, choices, correct_choice]
+            properties:
+              question: { type: string, maxLength: 2000 }
+              choices:
+                type: array
+                minItems: 2
+                maxItems: 6
+                items: { type: object, properties: { id: { type: string, maxLength: 10 }, text: { type: string, maxLength: 500 } } }
+              correct_choice: { type: string }
+              skill_tag: { type: string, maxLength: 100 }
+    AuthoredQuiz:
+      allOf:
+        - $ref: '#/components/schemas/AuthoredQuizInput'
+        - type: object
+          properties:
+            id: { type: integer }
+            lesson_id: { type: integer }
+            course_id: { type: integer }
     Error:
       type: object
       properties:
@@ -819,6 +849,36 @@ paths:
             schema: { $ref: '#/components/schemas/Lesson' }
       responses:
         '201': { description: Created }
+
+  /instructor/lessons/{id}/quiz:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer }, description: A lesson of type quiz }
+    get:
+      tags: [Instructor]
+      summary: The lesson's quiz with correct answers (owning instructor only)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthoredQuiz' } } } }
+        '404': { description: The lesson has no quiz yet }
+    put:
+      tags: [Instructor]
+      summary: Create or replace the quiz (draft or rejected course only)
+      description: >
+        Replaces the title, pass mark and every question in one transaction.
+        Choice ids default to a, b, c... Learners never receive correct_choice.
+        A course cannot be submitted while a quiz lesson has no questions.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthoredQuizInput' }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/AuthoredQuiz' } } } }
+        '409': { description: Course is under review or published }
+        '422': { description: Validation failed, or the lesson is not a quiz lesson }
+    delete:
+      tags: [Instructor]
+      responses:
+        '204': { description: Deleted }
+        '409': { description: Course locked, or learners already took the quiz }
 
   /corporate/dashboard:
     get:
