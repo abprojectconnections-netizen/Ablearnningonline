@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/navigation/role_menus.dart';
-import '../../../core/network/api_exception.dart';
+import '../../../core/network/rest_exception.dart';
 import '../data/auth_repository.dart';
 import '../models/user.dart';
 
@@ -73,7 +73,7 @@ class AuthController extends StateNotifier<AuthState> {
         user: result.user,
       );
       return true;
-    } on ApiException catch (e) {
+    } on RestException catch (e) {
       state = state.copyWith(status: AuthStatus.error, errorMessage: e.message);
       return false;
     } catch (_) {

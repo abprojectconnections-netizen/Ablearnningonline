@@ -7,25 +7,33 @@ Instructor, Corporate, Employer, and Administration MVP workflows.
 ## Run locally
 
 ```bash
-cp .env.example .env
-docker compose up --build -d
+docker compose up --build -d          # MySQL + API + Mailpit, no .env needed
 curl http://localhost:8080/api/v1/health
 ```
 
-The MySQL initialization scripts create schema and development seed accounts
-on first startup. Seed accounts use `password123`:
+The API applies `db/migrations` at start-up and, because the local compose
+file sets `SEED_DEV=true`, adds demo accounts and a demo catalog. Every demo
+account uses the password `Password123!`:
 
 | Role | Email |
 |---|---|
-| Learner | `learner@ablearning.com` |
-| Instructor | `krit@ablearning.com` |
-| Corporate Admin | `corp@ablearning.com` |
-| Corporate Manager | `manager@ablearning.com` |
-| Employer | `employer@ablearning.com` |
-| Administration | `admin@ablearning.com` |
+| Learner | `learner@ablearning.co` |
+| Instructor | `instructor@ablearning.co` |
+| Corporate Admin | `corpadmin@ablearning.co` |
+| Corporate Manager | `corpmanager@ablearning.co` |
+| Employer | `employer@ablearning.co` |
+| Admin | `admin@ablearning.co` |
 
-These accounts and credentials are for local development only. Change or
-remove them before deploying a shared or production environment.
+These accounts exist only where `SEED_DEV=true` (local); the API refuses
+`SEED_DEV` in staging and production. Sign-up codes and password-reset
+e-mails land in Mailpit at http://localhost:8025.
+
+Run the Flutter web app on the port the API allows for CORS:
+
+```bash
+cd ../ab_learning_app
+flutter run -d chrome --web-port 56901
+```
 
 ## Payments (test mode only)
 

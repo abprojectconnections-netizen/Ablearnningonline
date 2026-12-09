@@ -1,5 +1,5 @@
 import 'api_client.dart';
-import 'api_exception.dart';
+import 'rest_exception.dart';
 
 /// In-memory implementation of [ApiClient].
 ///
@@ -199,7 +199,7 @@ class MockApiClient implements ApiClient {
         ? _registeredPasswords[normalizedEmail] == password
         : password == 'password123';
     if (seed == null || !isValidPassword) {
-      throw ApiException.invalidCredentials();
+      throw RestException.invalidCredentials;
     }
 
     return <String, dynamic>{
@@ -228,16 +228,14 @@ class MockApiClient implements ApiClient {
         lastName.trim().isEmpty ||
         !email.contains('@') ||
         password.length < 8) {
-      throw const ApiException(
-          code: 'VALIDATION_ERROR',
-          message: 'Please enter valid registration details.');
+      throw const RestException('กรุณากรอกข้อมูลสมัครสมาชิกให้ถูกต้อง',
+          code: 'VALIDATION_ERROR', statusCode: 400);
     }
     final normalizedEmail = email.trim().toLowerCase();
     if (_seedUsers.containsKey(normalizedEmail) ||
         _registeredUsers.containsKey(normalizedEmail)) {
-      throw const ApiException(
-          code: 'EMAIL_ALREADY_EXISTS',
-          message: 'อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบ');
+      throw const RestException('อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบ',
+          code: 'EMAIL_ALREADY_EXISTS', statusCode: 409);
     }
     final id = _nextRegisteredUserId++;
     _registeredUsers[normalizedEmail] = <String, dynamic>{

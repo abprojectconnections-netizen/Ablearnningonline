@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'api_client.dart';
-import 'api_exception.dart';
 import 'rest_client.dart';
+import 'rest_exception.dart';
 
 /// Real implementation of [ApiClient] for the Go backend. Endpoint paths
 /// match `05-openapi.yaml` and the corresponding backend handlers.
@@ -325,37 +325,7 @@ class DioApiClient implements ApiClient {
     }
   }
 
-  /// Prefers the backend's own `{code, message}` body (see Go's
-  /// `platform.AppError`) since it's always more specific than guessing
-  /// from the HTTP status alone — e.g. a 401 on `/auth/login` means wrong
-  /// password, but a 401 on `/home` means an expired session, and the
-  /// backend already tells us which via `code`.
-  ApiException _mapDioError(DioException e) {
-    if (e.type == DioExceptionType.connectionError ||
-        e.type == DioExceptionType.connectionTimeout) {
-      return ApiException.network();
-    }
-    final dynamic data = e.response?.data;
-    if (data is Map<String, dynamic> && data['code'] is String) {
-      return ApiException(
-        code: data['code'] as String,
-        message: (data['message'] as String?) ?? 'Something went wrong.',
-        statusCode: e.response?.statusCode,
-      );
-    }
-    // No structured body to read (network hiccup, proxy error page, etc.)
-    // — fall back to a reasonable guess from the status code alone.
-    switch (e.response?.statusCode) {
-      case 401:
-        return ApiException.unauthorized();
-      case 403:
-        return ApiException.forbidden();
-      default:
-        return ApiException(
-          code: 'UNKNOWN_ERROR',
-          message: e.message ?? 'Something went wrong.',
-          statusCode: e.response?.statusCode,
-        );
-    }
-  }
+  /// Same mapping as every feature repository: the backend's `{code,
+  /// message}` body when there is one, Thai fallbacks otherwise.
+  RestException _mapDioError(DioException e) => RestException.fromDio(e);
 }

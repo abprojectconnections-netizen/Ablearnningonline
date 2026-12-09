@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import '../../../core/network/api_exception.dart';
+import '../../../core/network/rest_exception.dart';
 import '../data/auth_repository.dart';
 
 class RegisterController extends ChangeNotifier {
@@ -53,7 +53,7 @@ class RegisterController extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
       return null;
-    } on ApiException catch (error) {
+    } on RestException catch (error) {
       isLoading = false;
       errorMessage = error.message;
       notifyListeners();

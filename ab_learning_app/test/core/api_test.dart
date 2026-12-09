@@ -50,6 +50,8 @@ ResponseBody _json(String body, [int status = 200]) {
   return (repo: ApiAccountRepository(client), adapter: adapter, tokens: tokens);
 }
 
+const _sample = RestException('ข้อความ', code: 'X', statusCode: 400);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -277,6 +279,33 @@ void main() {
       expect(RestException.fromDio(err(404, null)).message, contains('404'));
       expect(RestException.fromDio(err(401, null)).isUnauthorized, isTrue);
       expect(RestException.fromDio(err(500, 'oops')).message, contains('500'));
+    });
+
+    test('a 401 tells a failed login from an expired session', () {
+      final login = RestException.fromDio(
+        err(401, {'code': 'INVALID_CREDENTIALS', 'message': 'x'}),
+      );
+      expect(login.message, RestException.unauthorizedMessage);
+      final session = RestException.fromDio(
+        err(401, {'code': 'UNAUTHORIZED', 'message': 'x'}),
+      );
+      expect(session.message, RestException.sessionExpiredMessage);
+    });
+
+    test('a bare 403 and a dropped connection get Thai messages', () {
+      expect(
+        RestException.fromDio(err(403, null)).message,
+        RestException.forbiddenMessage,
+      );
+      final offline = RestException.fromDio(
+        err(null, null, DioExceptionType.connectionError),
+      );
+      expect(offline.isNetworkError, isTrue);
+      expect(offline.message, RestException.networkMessage);
+    });
+
+    test('toString is the user-facing message', () {
+      expect('$_sample', 'ข้อความ');
     });
   });
 

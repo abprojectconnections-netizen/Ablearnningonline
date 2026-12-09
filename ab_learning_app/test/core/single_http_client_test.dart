@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
 import 'package:ab_learning_app/core/di/providers.dart';
-import 'package:ab_learning_app/core/network/api_exception.dart';
 import 'package:ab_learning_app/core/network/dio_api_client.dart';
 import 'package:ab_learning_app/core/network/rest_client.dart';
+import 'package:ab_learning_app/core/network/rest_exception.dart';
 import 'package:ab_learning_app/core/network/token_store.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,7 +81,8 @@ void main() {
     },
   );
 
-  test('backend error bodies still map to ApiException', () async {
+  test('DioApiClient raises the same RestException as the repositories',
+      () async {
     final adapter = _RecordingAdapter()
       ..status = 403
       ..body = '{"code":"FORBIDDEN","message":"no"}';
@@ -94,8 +95,9 @@ void main() {
     await expectLater(
       api.getAdminDashboard(),
       throwsA(
-        isA<ApiException>()
+        isA<RestException>()
             .having((e) => e.code, 'code', 'FORBIDDEN')
+            .having((e) => e.message, 'message', 'no')
             .having((e) => e.statusCode, 'status', 403),
       ),
     );
