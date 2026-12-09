@@ -216,6 +216,46 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  perf-smoke:
+    name: Performance smoke (k6) against the Docker stack
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ab-learning-api
+    env:
+      # Every k6 virtual user shares one IP; the default 120 req/min per IP
+      # would turn the test into a rate-limit test. Raised for this job only.
+      RATE_LIMIT_REQUESTS: "1000000"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start MySQL + API
+        run: docker compose up --build -d
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/v1/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: k6 smoke (20 VUs, p95/p99 budgets, <1% errors)
+        run: |
+          docker run --rm --network host -v "$PWD/perf:/perf" grafana/k6:1.4.2 \
+            run --summary-export=/perf/summary.json /perf/smoke.js
+      - name: Upload k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-summary
+          path: ab-learning-api/perf/summary.json
+          if-no-files-found: ignore
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
+
   staging-config:
     name: Staging config — build, deploy, verify, rollback (throwaway runner)
     runs-on: ubuntu-latest

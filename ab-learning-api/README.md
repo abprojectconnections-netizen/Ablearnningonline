@@ -69,3 +69,20 @@ go vet ./...
 
 Role access is checked by the API middleware and domain handlers. The API
 does not treat hidden Flutter navigation as an authorization boundary.
+
+## Performance smoke (k6)
+
+`perf/smoke.js` ramps to 20 virtual users for about a minute over the public
+catalog and the signed-in learner pages. It fails on any unexpected status,
+more than 1% errors, or latency over budget (catalog p95 < 300 ms, learner
+pages p95 < 400 ms). CI runs it on every push (job "Performance smoke").
+It is a regression check, not a capacity test.
+
+```bash
+# All virtual users share one IP, so raise the per-IP limit for this run only.
+RATE_LIMIT_REQUESTS=1000000 docker compose up --build -d
+docker run --rm --network host -v "$PWD/perf:/perf" grafana/k6:1.4.2 run /perf/smoke.js
+docker compose up -d   # back to the normal rate limit
+```
+
+Never point it at production.

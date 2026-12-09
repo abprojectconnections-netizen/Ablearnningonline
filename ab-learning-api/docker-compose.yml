@@ -77,7 +77,7 @@ services:
       #   flutter run -d chrome --web-port 56901
       CORS_ALLOW_ORIGIN: "${WEB_ORIGIN:-http://localhost:56901}"
       UPLOAD_DIR: "/app/uploads"
-      RATE_LIMIT_REQUESTS: "120"
+      RATE_LIMIT_REQUESTS: "${RATE_LIMIT_REQUESTS:-120}"
       RATE_LIMIT_WINDOW_SECONDS: "60"
     ports:
       - "127.0.0.1:8080:8080"
