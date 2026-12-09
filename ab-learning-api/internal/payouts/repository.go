@@ -77,23 +77,17 @@ func (r *Repository) Run(ctx context.Context, adminID int64, start, end time.Tim
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	next := end.AddDate(0, 0, 1)
-	rows, err := tx.QueryContext(ctx, earningsSQL, start, next, start, next)
+	// Refunds since earlier payouts were calculated become deductions first,
+	// so this run can already take them off.
+	clawed, err := recordClawbacks(ctx, tx)
+	if err != nil {
+		return res, fmt.Errorf("clawbacks: %w", err)
+	}
+	res.ClawbacksFound = clawed
+
+	earnings, err := periodEarnings(ctx, tx, start, end)
 	if err != nil {
 		return res, fmt.Errorf("earnings: %w", err)
-	}
-	var earnings []Earning
-	for rows.Next() {
-		var e Earning
-		if err := rows.Scan(&e.InstructorID, &e.UserID, &e.Gross); err != nil {
-			_ = rows.Close()
-			return res, err
-		}
-		earnings = append(earnings, e)
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
-		return res, err
 	}
 
 	ds, de := start.Format(time.DateOnly), end.Format(time.DateOnly)
@@ -112,20 +106,37 @@ func (r *Repository) Run(ctx context.Context, adminID int64, start, end time.Tim
 		p := Payout{InstructorID: e.InstructorID, PeriodStart: ds, PeriodEnd: de,
 			Gross: gross, PlatformFee: feeAmt, Net: round2(gross - feeAmt), Status: "pending"}
 		out, err := tx.ExecContext(ctx, `INSERT INTO creator_payouts
-			(instructor_id, period_start, period_end, gross_amount, platform_fee, net_amount, status)
-			VALUES (?, ?, ?, ?, ?, ?, 'pending')`, p.InstructorID, ds, de, p.Gross, p.PlatformFee, p.Net)
+			(instructor_id, period_start, period_end, gross_amount, platform_fee, net_amount, from_run, status)
+			VALUES (?, ?, ?, ?, ?, ?, 1, 'pending')`, p.InstructorID, ds, de, p.Gross, p.PlatformFee, p.Net)
 		if err != nil {
 			return res, fmt.Errorf("insert payout: %w", err)
 		}
 		p.ID, _ = out.LastInsertId()
+		adj, err := applyClawbacks(ctx, tx, p.InstructorID, p.ID, p.Net)
+		if err != nil {
+			return res, fmt.Errorf("apply clawbacks: %w", err)
+		}
+		if adj > 0 {
+			p.Adjustment = adj
+			p.Net = round2(p.Net - adj)
+			if _, err := tx.ExecContext(ctx, `UPDATE creator_payouts SET adjustment_amount = ?, net_amount = ? WHERE id = ?`,
+				p.Adjustment, p.Net, p.ID); err != nil {
+				return res, err
+			}
+		}
+		body := fmt.Sprintf("รายได้สุทธิ %.2f บาท ช่วง %s ถึง %s รอการโอน", p.Net, ds, de)
+		if adj > 0 {
+			body += fmt.Sprintf(" (หักคืนจากการคืนเงินผู้เรียนหลังรอบก่อน %.2f บาท)", adj)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO notifications (user_id, type, title, body) VALUES (?, 'payout_created', ?, ?)`,
-			e.UserID, "สรุปรายได้รอบใหม่", fmt.Sprintf("รายได้สุทธิ %.2f บาท ช่วง %s ถึง %s รอการโอน", p.Net, ds, de)); err != nil {
+			e.UserID, "สรุปรายได้รอบใหม่", body); err != nil {
 			return res, err
 		}
 		res.Created = append(res.Created, p)
 	}
 	if err := audit(ctx, tx, adminID, "payout.run", 0, map[string]any{
 		"period_start": ds, "period_end": de, "fee_percent": fee, "created": len(res.Created), "skipped": res.Skipped,
+		"clawbacks_found": res.ClawbacksFound,
 	}); err != nil {
 		return res, err
 	}
@@ -146,7 +157,7 @@ func audit(ctx context.Context, tx *sql.Tx, actor int64, action string, target i
 const payoutCols = `cp.id, cp.instructor_id,
 	TRIM(CONCAT(COALESCE(pr.first_name, ''), ' ', COALESCE(pr.last_name, ''))), u.email,
 	DATE_FORMAT(cp.period_start, '%Y-%m-%d'), DATE_FORMAT(cp.period_end, '%Y-%m-%d'),
-	cp.gross_amount, cp.platform_fee, cp.net_amount, cp.status, cp.paid_at, COALESCE(cp.reference, '')`
+	cp.gross_amount, cp.platform_fee, cp.net_amount, cp.adjustment_amount, cp.status, cp.paid_at, COALESCE(cp.reference, '')`
 
 const payoutFrom = ` FROM creator_payouts cp
 	JOIN instructors i ON i.id = cp.instructor_id
@@ -158,7 +169,7 @@ func scanPayout(sc interface{ Scan(...any) error }) (Payout, error) {
 	var name, email string
 	var paid sql.NullTime
 	if err := sc.Scan(&p.ID, &p.InstructorID, &name, &email, &p.PeriodStart, &p.PeriodEnd,
-		&p.Gross, &p.PlatformFee, &p.Net, &p.Status, &paid, &p.Reference); err != nil {
+		&p.Gross, &p.PlatformFee, &p.Net, &p.Adjustment, &p.Status, &paid, &p.Reference); err != nil {
 		return p, err
 	}
 	p.InstructorName = name

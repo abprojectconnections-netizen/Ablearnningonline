@@ -150,7 +150,8 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
   Widget _tile(InstructorPayout p) {
     final muted = AppTypography.base(12, color: AppColors.textSecondary);
     final detail = 'รวม ${formatBahtExact(p.gross)} · '
-        'หักแพลตฟอร์ม ${formatBahtExact(p.platformFee)}';
+        'หักแพลตฟอร์ม ${formatBahtExact(p.platformFee)}'
+        '${p.adjustment > 0 ? ' · หักคืน (คืนเงินหลังรอบก่อน) ${formatBahtExact(p.adjustment)}' : ''}';
     return Card(
       child: ListTile(
         title: Text('${p.instructorName} · ${formatBahtExact(p.net)}'),

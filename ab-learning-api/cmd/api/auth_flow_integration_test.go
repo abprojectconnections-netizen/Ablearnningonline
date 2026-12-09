@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"sync"
 	"testing"
 	"time"
 )
@@ -15,7 +16,7 @@ import (
 // once with the e-mailed token, which also signs out older sessions.
 func TestAccountSecurityJourneyAgainstMySQL(t *testing.T) {
 	a := newHarness(t)
-	var logs bytes.Buffer
+	var logs syncBuffer
 	previous := log.Writer()
 	log.SetOutput(&logs)
 	t.Cleanup(func() { log.SetOutput(previous) })
@@ -87,7 +88,14 @@ func TestAccountSecurityJourneyAgainstMySQL(t *testing.T) {
 	time.Sleep(1100 * time.Millisecond) // the reset must be later than the old token's iat (seconds)
 	a.must(http.StatusOK, "POST", "/api/v1/auth/forgot-password", "", map[string]string{"email": email}, nil)
 	a.must(http.StatusOK, "POST", "/api/v1/auth/forgot-password", "", map[string]string{"email": "nobody@example.test"}, nil) // no account enumeration
-	m := regexp.MustCompile(`reset token for ` + regexp.QuoteMeta(email) + `: ([0-9a-f]{64})`).FindStringSubmatch(logs.String())
+	// The e-mail goes out in the background (no timing signal): wait for it.
+	resetRe := regexp.MustCompile(`reset token for ` + regexp.QuoteMeta(email) + `: ([0-9a-f]{64})`)
+	var m []string
+	for i := 0; i < 50 && m == nil; i++ {
+		if m = resetRe.FindStringSubmatch(logs.String()); m == nil {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
 	if m == nil {
 		t.Fatalf("reset token not delivered; log: %s", logs.String())
 	}
@@ -108,4 +116,23 @@ func TestAccountSecurityJourneyAgainstMySQL(t *testing.T) {
 	}
 	a.must(http.StatusOK, "POST", "/api/v1/auth/login", "", map[string]string{"identifier": email, "password": "Second-Pass-2026"}, &session)
 	a.must(http.StatusOK, "POST", "/api/v1/auth/refresh", "", map[string]string{"refresh_token": session.RefreshToken}, nil)
+}
+
+// syncBuffer is a bytes.Buffer safe for the server's background logging
+// and the test's reads at the same time.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }

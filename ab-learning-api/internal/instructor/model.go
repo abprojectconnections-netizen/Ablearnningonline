@@ -99,6 +99,7 @@ type Payout struct {
 	Gross       float64    `json:"gross_amount"`
 	PlatformFee float64    `json:"platform_fee"`
 	Net         float64    `json:"net_amount"`
+	Adjustment  float64    `json:"adjustment_amount"` // clawback, already off Net
 	Status      string     `json:"status"`
 	PaidAt      *time.Time `json:"paid_at"`
 }

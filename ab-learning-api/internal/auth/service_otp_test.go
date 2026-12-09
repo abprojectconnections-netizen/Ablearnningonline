@@ -177,6 +177,7 @@ func TestForgotPasswordStoresOnlyAHashOfTheToken(t *testing.T) {
 	if err := svc.ForgotPassword("a@x.test"); err != nil {
 		t.Fatalf("ForgotPassword: %v", err)
 	}
+	svc.WaitForBackground()
 	if n.resetEmail != "a@x.test" || len(n.reset) != 64 {
 		t.Fatalf("notifier got %q / %q", n.resetEmail, n.reset)
 	}
@@ -254,5 +255,52 @@ func TestResetPasswordLooksUpTheHashAndIsSingleUse(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+type blockingNotifier struct {
+	fakeNotifier
+	release chan struct{}
+	fail    bool
+}
+
+func (b *blockingNotifier) SendResetToken(email, token string) error {
+	<-b.release
+	if b.fail {
+		return errors.New("smtp down")
+	}
+	return b.fakeNotifier.SendResetToken(email, token)
+}
+
+// A slow or failing mail server must neither delay nor fail the answer:
+// otherwise response time tells an attacker which e-mails have accounts.
+func TestForgotPasswordDoesNotWaitForDelivery(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		svc, mock := newMockService(t)
+		n := &blockingNotifier{release: make(chan struct{}), fail: fail}
+		svc.WithNotifier(n)
+		mock.ExpectQuery("SELECT u.id").
+			WithArgs("a@x.test").
+			WillReturnRows(sqlmock.NewRows(userCols).
+				AddRow(int64(5), "a@x.test", "LEARNER", "A", "B", "", "h", "active", nil))
+		mock.ExpectExec("INSERT INTO password_resets").
+			WithArgs(int64(5), sqlmock.AnyArg(), sqlmock.AnyArg()).
+			WillReturnResult(sqlmock.NewResult(1, 1))
+
+		done := make(chan error, 1)
+		go func() { done <- svc.ForgotPassword("a@x.test") }()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("fail=%v: ForgotPassword: %v", fail, err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("fail=%v: ForgotPassword waited for the mail server", fail)
+		}
+		close(n.release)
+		svc.WaitForBackground()
+		if !fail && n.resetEmail != "a@x.test" {
+			t.Fatalf("e-mail not sent after release: %+v", n.fakeNotifier)
+		}
 	}
 }

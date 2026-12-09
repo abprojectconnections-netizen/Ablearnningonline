@@ -12,6 +12,7 @@ class InstructorPayout {
     this.gross = 0,
     this.platformFee = 0,
     this.net = 0,
+    this.adjustment = 0,
     this.status = 'pending',
     this.reference = '',
   });
@@ -26,6 +27,7 @@ class InstructorPayout {
       gross: money('gross_amount'),
       platformFee: money('platform_fee'),
       net: money('net_amount'),
+      adjustment: money('adjustment_amount'),
       status: json['status'] as String? ?? 'pending',
       reference: json['reference'] as String? ?? '',
     );
@@ -38,6 +40,9 @@ class InstructorPayout {
   final double gross;
   final double platformFee;
   final double net;
+
+  /// Clawback for refunds after an earlier payout (already taken off [net]).
+  final double adjustment;
   final String status;
   final String reference;
 

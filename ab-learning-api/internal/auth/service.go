@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/mail"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -25,7 +26,21 @@ type Service struct {
 	repo     *Repository
 	secret   string
 	notifier Notifier // nil until delivery is configured
+	bg       sync.WaitGroup
 }
+
+// runInBackground runs fn after the response is sent. Used for e-mails
+// whose delivery time would otherwise reveal whether an account exists.
+func (s *Service) runInBackground(fn func()) {
+	s.bg.Add(1)
+	go func() {
+		defer s.bg.Done()
+		fn()
+	}()
+}
+
+// WaitForBackground blocks until background deliveries have finished.
+func (s *Service) WaitForBackground() { s.bg.Wait() }
 
 func NewService(repo *Repository, secret string) *Service {
 	return &Service{repo: repo, secret: secret}

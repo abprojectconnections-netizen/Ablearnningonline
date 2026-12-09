@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/big"
 	"net/mail"
 	"strings"
@@ -96,7 +97,9 @@ func (s *Service) VerifyOTP(userID int64, code string) error {
 }
 
 // ForgotPassword creates a reset token for the account, if one exists. It
-// reports success for unknown e-mails so callers cannot enumerate accounts.
+// reports success for unknown e-mails so callers cannot enumerate accounts,
+// and sends the e-mail in the background: waiting for SMTP made known
+// addresses answer measurably slower than unknown ones.
 func (s *Service) ForgotPassword(email string) error {
 	if s.notifier == nil {
 		return ErrDeliveryUnavailable
@@ -121,7 +124,13 @@ func (s *Service) ForgotPassword(email string) error {
 	if err := s.repo.InsertReset(u.ID, hex.EncodeToString(sum[:]), time.Now().UTC().Add(resetTokenTTL)); err != nil {
 		return err
 	}
-	return s.notifier.SendResetToken(u.Email, token)
+	to := u.Email
+	s.runInBackground(func() {
+		if err := s.notifier.SendResetToken(to, token); err != nil {
+			log.Printf("auth: password-reset e-mail not delivered: %v", err)
+		}
+	})
+	return nil
 }
 
 // ResetPassword sets a new password with a token from ForgotPassword. The

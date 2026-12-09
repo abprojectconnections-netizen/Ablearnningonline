@@ -46,6 +46,7 @@ class _FakeAdapter implements HttpClientAdapter {
 class _FakePayouts implements PayoutsRepository {
   final List<String> calls = [];
   bool paid = false;
+  double adjustment = 0;
 
   @override
   bool get bundledOnly => false;
@@ -60,7 +61,8 @@ class _FakePayouts implements PayoutsRepository {
       periodEnd: '2026-11-30',
       gross: 1000,
       platformFee: 200,
-      net: 800,
+      net: 800 - adjustment,
+      adjustment: adjustment,
       status: paid ? 'paid' : 'pending',
       reference: paid ? 'KBANK-1' : '',
     );
@@ -165,5 +167,26 @@ void main() {
     await t.pumpAndSettle();
     expect(repo.calls.last, 'list:paid');
     expect(find.byKey(const ValueKey('pay-7')), findsNothing);
+  });
+
+  test('reads the clawback deducted from a payout', () {
+    final p = InstructorPayout.fromJson({
+      'id': 1,
+      'gross_amount': 1000,
+      'platform_fee': 200,
+      'adjustment_amount': 160,
+      'net_amount': 640,
+    });
+    expect(p.adjustment, 160);
+    expect(p.net, 640);
+    expect(InstructorPayout.fromJson({'id': 2}).adjustment, 0);
+  });
+
+  testWidgets('shows a clawback when one was deducted', (t) async {
+    final repo = _FakePayouts()..adjustment = 160;
+    await _pump(t, repo);
+    expect(find.text('Krit · ฿640'), findsOneWidget);
+    expect(find.textContaining('หักคืน (คืนเงินหลังรอบก่อน) ฿160'),
+        findsOneWidget);
   });
 }

@@ -129,6 +129,66 @@ func TestPayoutsAgainstMySQL(t *testing.T) {
 	if notes != 2 || audits != 1 {
 		t.Fatalf("notifications=%d audits=%d", notes, audits)
 	}
+	// Clawback: 200 more is refunded on the January order after January was
+	// paid. January earnings drop by 1000 * 0.8 * 200/800 = 200 gross; the
+	// instructor's share at the 20% fee of that payout is 160, deducted
+	// from February (1000 gross, 200 fee, 800 net -> 640).
+	exec(`INSERT INTO refunds (payment_id, amount, reason, status) VALUES (?, 200, 'late', 'processed')`, paid)
+	feb, err := svc.Run(ctx, admin, RunRequest{PeriodStart: "2020-02-01", PeriodEnd: "2020-02-29"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var febMine *Payout
+	for i := range feb.Created {
+		if feb.Created[i].InstructorID == instr {
+			febMine = &feb.Created[i]
+		}
+	}
+	if febMine == nil || feb.ClawbacksFound < 1 {
+		t.Fatalf("february run: %+v", feb)
+	}
+	if !near(febMine.Gross, 1000) || !near(febMine.Adjustment, 160) || !near(febMine.Net, 640) {
+		t.Fatalf("february payout with clawback = %+v", febMine)
+	}
+	var stored float64
+	_ = db.QueryRow(`SELECT net_amount FROM creator_payouts WHERE id = ?`, febMine.ID).Scan(&stored)
+	if !near(stored, 640) {
+		t.Fatalf("stored net = %v", stored)
+	}
+
+	// The rest of the January order (400 paid) is refunded too: another
+	// 400 gross short -> 320 to claw back. March earns 250 (net 200), so
+	// 200 is deducted and 120 stays pending; nothing is counted twice.
+	exec(`INSERT INTO refunds (payment_id, amount, reason, status) VALUES (?, 400, 'rest', 'processed')`, paid)
+	order("PO-E", "paid", 250, 250, "success", "2020-03-05 10:00:00")
+	mar, err := svc.Run(ctx, admin, RunRequest{PeriodStart: "2020-03-01", PeriodEnd: "2020-03-31"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var marMine *Payout
+	for i := range mar.Created {
+		if mar.Created[i].InstructorID == instr {
+			marMine = &mar.Created[i]
+		}
+	}
+	if marMine == nil || !near(marMine.Adjustment, 200) || !near(marMine.Net, 0) {
+		t.Fatalf("march payout = %+v", marMine)
+	}
+	var pendingAmt, claimedGross float64
+	_ = db.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM payout_adjustments WHERE instructor_id = ? AND applied_payout_id IS NULL`, instr).Scan(&pendingAmt)
+	_ = db.QueryRow(`SELECT COALESCE(SUM(gross_amount),0) FROM payout_adjustments WHERE source_payout_id = ?`, mine.ID).Scan(&claimedGross)
+	if !near(pendingAmt, 120) || !near(claimedGross, 600) {
+		t.Fatalf("pending clawback %v (want 120), claimed gross %v (want 600)", pendingAmt, claimedGross)
+	}
+	// A later run finds no new shortfall on January.
+	if _, err := svc.Run(ctx, admin, RunRequest{PeriodStart: "2020-04-01", PeriodEnd: "2020-04-30"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.QueryRow(`SELECT COALESCE(SUM(gross_amount),0) FROM payout_adjustments WHERE source_payout_id = ?`, mine.ID).Scan(&claimedGross)
+	if !near(claimedGross, 600) {
+		t.Fatalf("re-run claimed January again: %v", claimedGross)
+	}
+
 	list, err := svc.List(ctx, "paid", 200)
 	if err != nil {
 		t.Fatal(err)

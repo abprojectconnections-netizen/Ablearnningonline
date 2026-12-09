@@ -19,17 +19,19 @@ var (
 const MaxPeriodDays = 93
 
 type Payout struct {
-	ID             int64      `json:"id"`
-	InstructorID   int64      `json:"instructor_id"`
-	InstructorName string     `json:"instructor_name"`
-	PeriodStart    string     `json:"period_start"`
-	PeriodEnd      string     `json:"period_end"`
-	Gross          float64    `json:"gross_amount"`
-	PlatformFee    float64    `json:"platform_fee"`
-	Net            float64    `json:"net_amount"`
-	Status         string     `json:"status"`
-	PaidAt         *time.Time `json:"paid_at,omitempty"`
-	Reference      string     `json:"reference,omitempty"`
+	ID             int64   `json:"id"`
+	InstructorID   int64   `json:"instructor_id"`
+	InstructorName string  `json:"instructor_name"`
+	PeriodStart    string  `json:"period_start"`
+	PeriodEnd      string  `json:"period_end"`
+	Gross          float64 `json:"gross_amount"`
+	PlatformFee    float64 `json:"platform_fee"`
+	Net            float64 `json:"net_amount"`
+	// Adjustment is the clawback deducted (already subtracted from Net).
+	Adjustment float64    `json:"adjustment_amount"`
+	Status     string     `json:"status"`
+	PaidAt     *time.Time `json:"paid_at,omitempty"`
+	Reference  string     `json:"reference,omitempty"`
 }
 
 type RunRequest struct {
@@ -38,9 +40,12 @@ type RunRequest struct {
 }
 
 type RunResult struct {
-	Created    []Payout `json:"created"`
-	Skipped    int      `json:"skipped"` // instructors whose period overlaps an existing payout
-	FeePercent int      `json:"fee_percent"`
+	Created []Payout `json:"created"`
+	Skipped int      `json:"skipped"` // instructors whose period overlaps an existing payout
+	// ClawbacksFound counts earlier payouts found to be short because of
+	// refunds made after they were calculated.
+	ClawbacksFound int `json:"clawbacks_found"`
+	FeePercent     int `json:"fee_percent"`
 }
 
 type MarkPaidRequest struct {

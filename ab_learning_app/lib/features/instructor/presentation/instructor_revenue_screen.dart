@@ -68,7 +68,8 @@ class _InstructorRevenueScreenState
       ),
       title: Text(period, style: AppTypography.body),
       subtitle: Text(
-        paid ? 'จ่ายแล้ว' : 'รอจ่าย',
+        '${paid ? 'จ่ายแล้ว' : 'รอจ่าย'}'
+        '${_money(p['adjustment_amount']) > 0 ? ' · หักคืนจากการคืนเงินผู้เรียน ${formatBahtExact(_money(p['adjustment_amount']))}' : ''}',
         style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
       ),
       trailing: Text(

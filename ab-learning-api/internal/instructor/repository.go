@@ -324,7 +324,7 @@ func (r *Repository) Revenue(instrID int64) (Revenue, error) {
 		return rev, err
 	}
 	rows, err := r.db.Query(`SELECT id, DATE_FORMAT(period_start,'%Y-%m-%d'), DATE_FORMAT(period_end,'%Y-%m-%d'),
-		gross_amount, platform_fee, net_amount, status, paid_at FROM creator_payouts
+		gross_amount, platform_fee, net_amount, adjustment_amount, status, paid_at FROM creator_payouts
 		WHERE instructor_id = ? ORDER BY period_start DESC`, instrID)
 	if err != nil {
 		return rev, err
@@ -334,7 +334,7 @@ func (r *Repository) Revenue(instrID int64) (Revenue, error) {
 	for rows.Next() {
 		var p Payout
 		var paid sql.NullTime
-		if err := rows.Scan(&p.ID, &p.PeriodStart, &p.PeriodEnd, &p.Gross, &p.PlatformFee, &p.Net, &p.Status, &paid); err != nil {
+		if err := rows.Scan(&p.ID, &p.PeriodStart, &p.PeriodEnd, &p.Gross, &p.PlatformFee, &p.Net, &p.Adjustment, &p.Status, &paid); err != nil {
 			return rev, err
 		}
 		if paid.Valid {
