@@ -113,51 +113,13 @@ class _CorporateEmployeesScreenState
   }
 
   Future<void> _addEmployee() async {
-    final email = TextEditingController();
     final messenger = ScaffoldMessenger.of(context);
-    String department = 'Engineering';
+    // The dialog owns its text controller: disposing one here while the
+    // dialog's closing animation still renders the field is an error.
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('เพิ่มพนักงาน'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'อีเมลบริษัท')),
-              DropdownButtonFormField<String>(
-                initialValue: department,
-                decoration: const InputDecoration(labelText: 'แผนก'),
-                items: _departments
-                    .skip(1)
-                    .map((item) =>
-                        DropdownMenuItem(value: item, child: Text(item)))
-                    .toList(),
-                onChanged: (value) =>
-                    setDialogState(() => department = value ?? department),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('ยกเลิก')),
-            FilledButton(
-              onPressed: () {
-                if (!_validEmail(email.text)) return;
-                Navigator.pop(dialogContext,
-                    {'email': email.text.trim(), 'department': department});
-              },
-              child: const Text('เพิ่มพนักงาน'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _AddEmployeeDialog(departments: _departments.skip(1)),
     );
-    email.dispose();
     if (result == null || !mounted) return;
     try {
       await ref
@@ -274,29 +236,32 @@ class _EmployeeTile extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.cardBorder)),
-      child: ListTile(
-        leading: CircleAvatar(
-            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-            child: Text(
-                (employee['name'] ?? employee['email'] ?? '?')
-                    .toString()
-                    .characters
-                    .first,
-                style: const TextStyle(color: AppColors.primary))),
-        title: Text('${employee['name'] ?? 'ผู้เรียน'}',
-            style: AppTypography.body.copyWith(fontWeight: FontWeight.w600)),
-        subtitle: Text(
-            '${employee['email'] ?? ''} · ${employee['department'] ?? 'ไม่ระบุแผนก'}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis),
-        trailing: canManage
-            ? Switch(
-                value: employee['status'] == 'active', onChanged: onChanged)
-            : Text('${employee['status'] ?? 'active'}',
-                style: AppTypography.micro.copyWith(
-                    color: employee['status'] == 'active'
-                        ? AppColors.success
-                        : AppColors.warning)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: CircleAvatar(
+              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+              child: Text(
+                  (employee['name'] ?? employee['email'] ?? '?')
+                      .toString()
+                      .characters
+                      .first,
+                  style: const TextStyle(color: AppColors.primary))),
+          title: Text('${employee['name'] ?? 'ผู้เรียน'}',
+              style: AppTypography.body.copyWith(fontWeight: FontWeight.w600)),
+          subtitle: Text(
+              '${employee['email'] ?? ''} · ${employee['department'] ?? 'ไม่ระบุแผนก'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+          trailing: canManage
+              ? Switch(
+                  value: employee['status'] == 'active', onChanged: onChanged)
+              : Text('${employee['status'] ?? 'active'}',
+                  style: AppTypography.micro.copyWith(
+                      color: employee['status'] == 'active'
+                          ? AppColors.success
+                          : AppColors.warning)),
+        ),
       ),
     );
   }
@@ -365,53 +330,10 @@ class _CorporateLearningPathsScreenState
           content: Text('ยังไม่มีคอร์สที่เผยแพร่ให้เพิ่มในเส้นทาง')));
       return;
     }
-    final title = TextEditingController();
-    int? courseId = (availableCourses.first['id'] as num).toInt();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('สร้าง Learning Path'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: title,
-                  decoration:
-                      const InputDecoration(labelText: 'ชื่อเส้นทางการเรียน')),
-              DropdownButtonFormField<int>(
-                initialValue: courseId,
-                decoration: const InputDecoration(labelText: 'คอร์สในเส้นทาง'),
-                items: availableCourses
-                    .map((course) => DropdownMenuItem(
-                        value: (course['id'] as num).toInt(),
-                        child: Text('${course['title'] ?? 'คอร์ส'}')))
-                    .toList(),
-                onChanged: (value) => setDialogState(() => courseId = value),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('ยกเลิก')),
-            FilledButton(
-              onPressed: () {
-                if (title.text.trim().isEmpty) return;
-                if (courseId == null) return;
-                Navigator.pop(dialogContext, {
-                  'name': title.text.trim(),
-                  'goal': '',
-                  'course_ids': [courseId]
-                });
-              },
-              child: const Text('สร้างเส้นทาง'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _CreatePathDialog(courses: availableCourses),
     );
-    title.dispose();
     if (result == null || !mounted) return;
     try {
       await ref.read(apiClientProvider).createCorporateLearningPath(result);
@@ -489,20 +411,23 @@ class _LearningPathCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.cardBorder),
       ),
-      child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE0E7FF),
-          child: Icon(Icons.route_outlined, color: AppColors.primary),
-        ),
-        title: Text(
-          '${path['name'] ?? 'Learning Path'}',
-          style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text('${courses.length} คอร์ส · ${path['goal'] ?? ''}'),
-        trailing: IconButton(
-          tooltip: 'ผู้ได้รับมอบหมาย',
-          icon: const Icon(Icons.groups_outlined),
-          onPressed: onDetail,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: const CircleAvatar(
+            backgroundColor: Color(0xFFE0E7FF),
+            child: Icon(Icons.route_outlined, color: AppColors.primary),
+          ),
+          title: Text(
+            '${path['name'] ?? 'Learning Path'}',
+            style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text('${courses.length} คอร์ส · ${path['goal'] ?? ''}'),
+          trailing: IconButton(
+            tooltip: 'ผู้ได้รับมอบหมาย',
+            icon: const Icon(Icons.groups_outlined),
+            onPressed: onDetail,
+          ),
         ),
       ),
     );
@@ -594,3 +519,119 @@ class _ReportMetric extends StatelessWidget {
 
 bool _validEmail(String input) =>
     RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(input.trim());
+
+class _AddEmployeeDialog extends StatefulWidget {
+  const _AddEmployeeDialog({required this.departments});
+  final Iterable<String> departments;
+
+  @override
+  State<_AddEmployeeDialog> createState() => _AddEmployeeDialogState();
+}
+
+class _AddEmployeeDialogState extends State<_AddEmployeeDialog> {
+  final _email = TextEditingController();
+  late String _department = widget.departments.first;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('เพิ่มพนักงาน'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'อีเมลบริษัท')),
+            DropdownButtonFormField<String>(
+              initialValue: _department,
+              decoration: const InputDecoration(labelText: 'แผนก'),
+              items: widget.departments
+                  .map((item) =>
+                      DropdownMenuItem(value: item, child: Text(item)))
+                  .toList(),
+              onChanged: (value) =>
+                  setState(() => _department = value ?? _department),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('ยกเลิก')),
+          FilledButton(
+            onPressed: () {
+              if (!_validEmail(_email.text)) return;
+              Navigator.pop(context,
+                  {'email': _email.text.trim(), 'department': _department});
+            },
+            child: const Text('เพิ่มพนักงาน'),
+          ),
+        ],
+      );
+}
+
+class _CreatePathDialog extends StatefulWidget {
+  const _CreatePathDialog({required this.courses});
+  final List<Map<String, dynamic>> courses;
+
+  @override
+  State<_CreatePathDialog> createState() => _CreatePathDialogState();
+}
+
+class _CreatePathDialogState extends State<_CreatePathDialog> {
+  final _title = TextEditingController();
+  late int? _courseId = (widget.courses.first['id'] as num).toInt();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('สร้าง Learning Path'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+                controller: _title,
+                decoration:
+                    const InputDecoration(labelText: 'ชื่อเส้นทางการเรียน')),
+            DropdownButtonFormField<int>(
+              initialValue: _courseId,
+              decoration: const InputDecoration(labelText: 'คอร์สในเส้นทาง'),
+              items: widget.courses
+                  .map((course) => DropdownMenuItem(
+                      value: (course['id'] as num).toInt(),
+                      child: Text('${course['title'] ?? 'คอร์ส'}')))
+                  .toList(),
+              onChanged: (value) => setState(() => _courseId = value),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('ยกเลิก')),
+          FilledButton(
+            onPressed: () {
+              final courseId = _courseId;
+              if (_title.text.trim().isEmpty || courseId == null) return;
+              Navigator.pop(context, {
+                'name': _title.text.trim(),
+                'goal': '',
+                'course_ids': [courseId]
+              });
+            },
+            child: const Text('สร้างเส้นทาง'),
+          ),
+        ],
+      );
+}
