@@ -47,7 +47,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-coverage
-          path: coverage.out
+          path: ab-learning-api/coverage.out
 
       - name: Compute backend coverage percent
         if: always()
@@ -64,7 +64,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-coverage-summary
-          path: backend-coverage.txt
+          # upload-artifact ignores defaults.run.working-directory.
+          path: ab-learning-api/backend-coverage.txt
 
       - name: Upload backend coverage to Codecov
         if: env.CODECOV_TOKEN != ''
@@ -487,7 +488,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: frontend-coverage-summary
-          path: frontend-coverage.txt
+          # upload-artifact ignores defaults.run.working-directory.
+          path: ab_learning_app/frontend-coverage.txt
 
       - name: Upload flutter coverage to Codecov
         if: env.CODECOV_TOKEN != ''
@@ -503,6 +505,11 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
     steps:
       - name: Download backend coverage summary
         uses: actions/download-artifact@v4
