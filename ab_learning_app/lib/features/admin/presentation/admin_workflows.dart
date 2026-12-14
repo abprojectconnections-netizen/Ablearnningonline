@@ -204,28 +204,11 @@ class _AdminModerationScreenState extends ConsumerState<AdminModerationScreen> {
       {required bool approve}) async {
     String reason = '';
     if (!approve) {
-      final reasonController = TextEditingController();
+      // The dialog owns its text controller: disposing one here while the
+      // dialog's closing animation still renders the field is an error.
       final confirmed = await showDialog<String>(
-          context: context,
-          builder: (context) => AlertDialog(
-                title: const Text('ส่งกลับเพื่อแก้ไข'),
-                content: TextField(
-                    controller: reasonController,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(labelText: 'เหตุผล')),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('ยกเลิก')),
-                  FilledButton(
-                      onPressed: () =>
-                          Navigator.pop(context, reasonController.text.trim()),
-                      child: const Text('ยืนยัน')),
-                ],
-              ));
-      reasonController.dispose();
-      if (confirmed == null || confirmed.isEmpty) return;
+          context: context, builder: (context) => const _RejectReasonDialog());
+      if (confirmed == null || confirmed.isEmpty || !mounted) return;
       reason = confirmed;
     }
     try {
@@ -414,7 +397,9 @@ class _Panel extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.cardBorder)),
-      child: child);
+      // ListTile paints ink on the nearest Material; without this the white
+      // box hides the tap feedback.
+      child: Material(type: MaterialType.transparency, child: child));
 }
 
 class _ErrorPanel extends StatelessWidget {
@@ -435,4 +420,39 @@ class _ErrorPanel extends StatelessWidget {
                 icon: const Icon(Icons.refresh),
                 label: const Text('ลองอีกครั้ง'))
           ])));
+}
+
+class _RejectReasonDialog extends StatefulWidget {
+  const _RejectReasonDialog();
+
+  @override
+  State<_RejectReasonDialog> createState() => _RejectReasonDialogState();
+}
+
+class _RejectReasonDialogState extends State<_RejectReasonDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('ส่งกลับเพื่อแก้ไข'),
+        content: TextField(
+            controller: _reason,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'เหตุผล')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('ยกเลิก')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, _reason.text.trim()),
+              child: const Text('ยืนยัน')),
+        ],
+      );
 }
