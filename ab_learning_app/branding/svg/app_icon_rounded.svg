@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#0A2257"/>
+      <stop offset="1" stop-color="#00102E"/>
+    </radialGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#4FB6FF"/>
+      <stop offset="0.55" stop-color="#1F7BFF"/>
+      <stop offset="1" stop-color="#1746C9"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4FB6FF"/>
+      <stop offset="1" stop-color="#1F7BFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <g transform="translate(142.0,142.0) scale(0.74)">
+    <path d="M41.41610738255031,930 L271.4161073825503,370 L423.4161073825503,370 L653.4161073825503,930 L501.4161073825503,930 L347.4161073825503,556 L193.4161073825503,930 Z" fill="url(#blue)"/>
+    <path d="M96 0H798C1121 0 1320 177 1320 422C1320 632 1166 769 974 776V792C1147 825 1262 953 1262 1118C1262 1344 1082 1490 742 1490H96ZM500 322V638H696C818 638 894 579 894 474C894 375 825 322 690 322ZM500 888V1172H672C772 1172 846 1121 846 1030C846 938 772 888 666 888Z" transform="translate(497.91,930.00) scale(0.34899,-0.34899)" fill="#00102E" stroke="#00102E" stroke-width="103" stroke-linejoin="round"/>
+    <path d="M96 0H798C1121 0 1320 177 1320 422C1320 632 1166 769 974 776V792C1147 825 1262 953 1262 1118C1262 1344 1082 1490 742 1490H96ZM500 322V638H696C818 638 894 579 894 474C894 375 825 322 690 322ZM500 888V1172H672C772 1172 846 1121 846 1030C846 938 772 888 666 888Z" transform="translate(497.91,930.00) scale(0.34899,-0.34899)" fill="#F5F8FF"/>
+    <path d="M262,262 L262,372 Q500,452 738,372 L738,262 L500,346 Z" fill="#1746C9" stroke="#00102E" stroke-width="18" stroke-linejoin="round"/>
+    <path d="M500,70 L905,212 L500,354 L95,212 Z" fill="url(#cap)" stroke="#00102E" stroke-width="18" stroke-linejoin="round"/>
+    <path d="M842,232 L842,408" stroke="#4FB6FF" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M842,396 L872,486 L812,486 Z" fill="#4FB6FF"/>
+  </g>
+</svg>

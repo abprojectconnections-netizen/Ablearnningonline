@@ -111,7 +111,6 @@ class _SplashMobile extends StatelessWidget {
               const BrandMark(
                 size: 72,
                 radius: 20,
-                color: AppColors.whiteA15,
                 borderColor: AppColors.whiteA40,
               ),
               const SizedBox(height: 16),
@@ -163,8 +162,6 @@ class _SplashDesktop extends StatelessWidget {
               const BrandMark(
                 size: 64,
                 radius: 18,
-                color: AppColors.whiteA15,
-                borderWidth: 0,
               ),
               const SizedBox(height: 18),
               Text(
