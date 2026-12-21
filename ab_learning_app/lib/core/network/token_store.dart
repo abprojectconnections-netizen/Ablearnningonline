@@ -104,9 +104,8 @@ class PersistentTokenStore implements TokenStore {
 /// `DioApiClient` reads, so a login made through [RestClient] also
 /// authenticates the role dashboards.
 ///
-/// [persist] is ignored: both clients read from the shared keystore, so the
-/// tokens are always written there. "Remember me" therefore only affects UI
-/// state until a session-only mode is added to [TokenStorage].
+/// [persist] is "Remember me": when false, [TokenStorage] keeps the pair for
+/// this run of the app only (see there).
 class SecureTokenStore implements TokenStore {
   SecureTokenStore({TokenStorage? storage})
       : _storage = storage ?? TokenStorage();
@@ -128,6 +127,7 @@ class SecureTokenStore implements TokenStore {
       _storage.saveTokens(
         accessToken: accessToken,
         refreshToken: refreshToken ?? '',
+        persist: persist,
       );
 
   @override
