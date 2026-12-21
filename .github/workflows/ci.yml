@@ -501,8 +501,15 @@ jobs:
             throw "API did not become healthy (exited: $($api.HasExited))"
           }
           Push-Location ab_learning_app
-          flutter test integration_test -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1
-          $code = $LASTEXITCODE
+          # One `flutter test` per journey: in a single run on Windows only
+          # the first file's app starts ("Unable to start the app").
+          $code = 0
+          foreach ($f in Get-ChildItem integration_test\*_journey_test.dart) {
+            Write-Host "::group::$($f.Name)"
+            flutter test "integration_test\$($f.Name)" -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1
+            if ($LASTEXITCODE -ne 0) { $code = 1; Write-Host "::error::$($f.Name) failed" }
+            Write-Host "::endgroup::"
+          }
           Pop-Location
           Stop-Process -Id $api.Id -ErrorAction SilentlyContinue
           exit $code
