@@ -431,6 +431,75 @@ jobs:
         working-directory: ab-learning-api
         run: docker compose down -v
 
+  e2e-windows:
+    name: E2E — Windows desktop app against the API + MySQL
+    # The owner runs the app on Windows. Docker's Linux containers are not
+    # available on Windows runners, so MySQL is installed on the runner and
+    # the API runs natively (dev seed, as in the Docker stack).
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-mysql@v1
+        with:
+          mysql-version: '8.0'
+          root-password: root_ci_pw
+          my-cnf: |
+            character-set-server=utf8mb4
+            collation-server=utf8mb4_unicode_ci
+      - name: Create database and app user
+        shell: bash
+        run: |
+          mysql -h 127.0.0.1 -uroot -proot_ci_pw -e "
+            CREATE DATABASE ab_learning CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE USER 'ab_app'@'%' IDENTIFIED BY 'ab_app_pw';
+            GRANT ALL ON ab_learning.* TO 'ab_app'@'%';"
+      - uses: actions/setup-go@v4
+        with:
+          go-version: '1.26.x'
+      - name: Build and start the API (dev seed, codes in the log)
+        shell: pwsh
+        working-directory: ab-learning-api
+        run: |
+          go build -o "$env:RUNNER_TEMP\ab-api.exe" ./cmd/api
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\uploads" | Out-Null
+          $env:PORT = '8080'
+          $env:APP_ENV = 'dev'
+          $env:DB_DSN = 'ab_app:ab_app_pw@tcp(127.0.0.1:3306)/ab_learning?parseTime=true&charset=utf8mb4&loc=UTC'
+          $env:JWT_SECRET = 'ci-only-insecure-secret'
+          $env:MIGRATIONS_DIR = "$PWD\db\migrations"
+          $env:SEED_DEV = 'true'
+          $env:AUTH_DELIVERY = 'log'
+          $env:UPLOAD_DIR = "$env:RUNNER_TEMP\uploads"
+          $env:RATE_LIMIT_REQUESTS = '1000'
+          Start-Process -FilePath "$env:RUNNER_TEMP\ab-api.exe" -NoNewWindow `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\api.log" `
+            -RedirectStandardError "$env:RUNNER_TEMP\api.err.log"
+      - name: Wait for health
+        shell: bash
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api.err.log" || true
+          exit 1
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          cache: true
+      - name: All role journeys on the Windows desktop build
+        working-directory: ab_learning_app
+        run: |
+          flutter pub get
+          flutter test integration_test -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1
+      - name: API log on failure
+        if: failure()
+        shell: bash
+        run: |
+          tail -100 "$RUNNER_TEMP/api.log" || true
+          tail -100 "$RUNNER_TEMP/api.err.log" || true
+
   frontend:
     name: Frontend — Analyze & Test
     runs-on: ubuntu-latest
