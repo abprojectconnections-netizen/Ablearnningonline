@@ -10,53 +10,6 @@ import '../../../data/mock/current_user.dart';
 import '../../../core/navigation/role_menus.dart';
 import '../application/corporate_controller.dart';
 
-class CorporateEmployee {
-  CorporateEmployee(
-      {required this.name,
-      required this.email,
-      required this.department,
-      this.active = true});
-  final String name;
-  final String email;
-  final String department;
-  bool active;
-}
-
-class LearningAssignment {
-  LearningAssignment(
-      {required this.title, required this.department, required this.dueDate});
-  final String title;
-  final String department;
-  final DateTime dueDate;
-}
-
-class CorporateDemoStore {
-  static final employees = <CorporateEmployee>[
-    CorporateEmployee(
-        name: 'Narin Pongsak',
-        email: 'narin@abc-tech.co',
-        department: 'Engineering'),
-    CorporateEmployee(
-        name: 'Pimchanok Sae-Tang',
-        email: 'pimchanok@abc-tech.co',
-        department: 'Design'),
-    CorporateEmployee(
-        name: 'Thanawat K.',
-        email: 'thanawat@abc-tech.co',
-        department: 'Sales'),
-  ];
-  static final learningPaths = <LearningAssignment>[
-    LearningAssignment(
-        title: 'Cloud Engineering Foundations',
-        department: 'Engineering',
-        dueDate: DateTime.now().add(const Duration(days: 30))),
-    LearningAssignment(
-        title: 'Data Literacy for Teams',
-        department: 'All departments',
-        dueDate: DateTime.now().add(const Duration(days: 45))),
-  ];
-}
-
 class CorporateEmployeesScreen extends ConsumerStatefulWidget {
   const CorporateEmployeesScreen({super.key});
 
