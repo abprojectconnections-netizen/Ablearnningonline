@@ -1,4 +1,5 @@
 import 'package:ab_learning_app/app.dart';
+import 'package:ab_learning_app/core/di/app_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,8 +35,11 @@ Future<void> tapWhenVisible(WidgetTester t, Finder finder) async {
 }
 
 /// Starts the app and signs in through the login form with a seeded
-/// account (password "Password123!", from SEED_DEV).
+/// account (password "Password123!", from SEED_DEV). Tokens saved by an
+/// earlier run are cleared first: on desktop they stay in the OS keystore,
+/// and the app would otherwise open signed in as that user.
 Future<void> signIn(WidgetTester t, String email) async {
+  await AppDependencies.apiClient.tokenStore.clear();
   await t.pumpWidget(const App());
   await tapWhenVisible(t, find.text('Skip'));
   await waitFor(t, find.text('Log in'));

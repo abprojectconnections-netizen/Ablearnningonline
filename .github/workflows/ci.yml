@@ -431,6 +431,95 @@ jobs:
         working-directory: ab-learning-api
         run: docker compose down -v
 
+  e2e-windows:
+    name: E2E — Windows desktop app against the API + MySQL
+    # The owner runs the app on Windows. Docker's Linux containers are not
+    # available on Windows runners, so MySQL is installed on the runner and
+    # the API runs natively (dev seed, as in the Docker stack).
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-mysql@v1
+        with:
+          mysql-version: '8.0'
+          root-password: root_ci_pw
+          my-cnf: |
+            character-set-server=utf8mb4
+            collation-server=utf8mb4_unicode_ci
+      - name: Create database and app user
+        shell: bash
+        run: |
+          mysql -h 127.0.0.1 -uroot -proot_ci_pw -e "
+            CREATE DATABASE ab_learning CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE USER 'ab_app'@'%' IDENTIFIED BY 'ab_app_pw';
+            GRANT ALL ON ab_learning.* TO 'ab_app'@'%';"
+      - uses: actions/setup-go@v4
+        with:
+          go-version: '1.26.x'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          cache: true
+      - name: Build the API and the app dependencies
+        shell: pwsh
+        run: |
+          Push-Location ab-learning-api
+          go build -o "$env:RUNNER_TEMP\ab-api.exe" ./cmd/api
+          Pop-Location
+          Push-Location ab_learning_app
+          flutter pub get
+          Pop-Location
+      # One step: a process started in a step is stopped when that step
+      # ends on Windows runners, so the API and the tests share this step.
+      - name: Start the API (dev seed) and run all role journeys on Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\uploads" | Out-Null
+          $env:PORT = '8080'
+          $env:APP_ENV = 'dev'
+          $env:DB_DSN = 'ab_app:ab_app_pw@tcp(127.0.0.1:3306)/ab_learning?parseTime=true&charset=utf8mb4&loc=UTC'
+          $env:JWT_SECRET = 'ci-only-insecure-secret'
+          $env:MIGRATIONS_DIR = "$PWD\ab-learning-api\db\migrations"
+          $env:SEED_DEV = 'true'
+          $env:AUTH_DELIVERY = 'log'
+          $env:UPLOAD_DIR = "$env:RUNNER_TEMP\uploads"
+          $env:RATE_LIMIT_REQUESTS = '1000'
+          $api = Start-Process -FilePath "$env:RUNNER_TEMP\ab-api.exe" -PassThru -NoNewWindow `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\api.log" `
+            -RedirectStandardError "$env:RUNNER_TEMP\api.err.log"
+          $healthy = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            if ($api.HasExited) { break }
+            try {
+              Invoke-RestMethod http://127.0.0.1:8080/api/v1/health | Out-Null
+              $healthy = $true; break
+            } catch { Start-Sleep -Seconds 2 }
+          }
+          if (-not $healthy) {
+            Get-Content "$env:RUNNER_TEMP\api.err.log" -Tail 50
+            throw "API did not become healthy (exited: $($api.HasExited))"
+          }
+          Push-Location ab_learning_app
+          # One `flutter test` per journey: in a single run on Windows only
+          # the first file's app starts ("Unable to start the app").
+          $code = 0
+          foreach ($f in Get-ChildItem integration_test\*_journey_test.dart) {
+            Write-Host "::group::$($f.Name)"
+            flutter test "integration_test\$($f.Name)" -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1
+            if ($LASTEXITCODE -ne 0) { $code = 1; Write-Host "::error::$($f.Name) failed" }
+            Write-Host "::endgroup::"
+          }
+          Pop-Location
+          Stop-Process -Id $api.Id -ErrorAction SilentlyContinue
+          exit $code
+      - name: API log on failure
+        if: failure()
+        shell: bash
+        run: |
+          tail -100 "$RUNNER_TEMP/api.log" || true
+          tail -100 "$RUNNER_TEMP/api.err.log" || true
+
   frontend:
     name: Frontend — Analyze & Test
     runs-on: ubuntu-latest
