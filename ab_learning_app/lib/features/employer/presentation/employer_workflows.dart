@@ -292,55 +292,25 @@ class _EmployerJobsScreenState extends ConsumerState<EmployerJobsScreen> {
   }
 
   Future<void> _createJob() async {
-    final title = TextEditingController();
-    final description = TextEditingController();
-    final location = TextEditingController();
     final messenger = ScaffoldMessenger.of(context);
-    final accepted = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('สร้างตำแหน่งงาน'),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(
-                    controller: title,
-                    decoration:
-                        const InputDecoration(labelText: 'ชื่อตำแหน่ง')),
-                TextField(
-                    controller: description,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(labelText: 'รายละเอียด')),
-                TextField(
-                    controller: location,
-                    decoration: const InputDecoration(labelText: 'สถานที่'))
-              ]),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('ยกเลิก')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('สร้าง'))
-              ],
-            ));
-    if (accepted == true && title.text.trim().length >= 3) {
-      try {
-        await ref.read(apiClientProvider).createEmployerJob({
-          'title': title.text.trim(),
-          'description': description.text.trim(),
-          'location': location.text.trim()
-        });
-        await _load();
-      } catch (error) {
-        if (mounted) {
-          messenger.showSnackBar(
-              SnackBar(content: Text('สร้างตำแหน่งไม่สำเร็จ: $error')));
-        }
+    // The dialog owns its text controllers: disposing them here while the
+    // dialog's closing animation still renders the fields is an error.
+    final job = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => const _CreateJobDialog(),
+    );
+    if (job == null || !mounted) return;
+    try {
+      await ref.read(apiClientProvider).createEmployerJob(job);
+      await _load();
+      messenger.showSnackBar(
+          SnackBar(content: Text('สร้างตำแหน่ง ${job['title']} แล้ว')));
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+            SnackBar(content: Text('สร้างตำแหน่งไม่สำเร็จ: $error')));
       }
     }
-    title.dispose();
-    description.dispose();
-    location.dispose();
   }
 
   @override
@@ -392,7 +362,10 @@ class EmployerApplicationsScreen extends ConsumerStatefulWidget {
 
 class _EmployerApplicationsScreenState
     extends ConsumerState<EmployerApplicationsScreen> {
+  // "submitted" is shown for new applications but cannot be chosen: the
+  // API only accepts the four review outcomes.
   static const _statuses = {
+    'submitted': 'ใบสมัครใหม่',
     'reviewed': 'ตรวจแล้ว',
     'shortlisted': 'Shortlist',
     'rejected': 'ปฏิเสธ',
@@ -462,14 +435,18 @@ class _EmployerApplicationsScreenState
                                     value: _statuses
                                             .containsKey(application['status'])
                                         ? application['status'] as String
-                                        : 'reviewed',
+                                        : 'submitted',
                                     items: _statuses.entries
                                         .map((entry) => DropdownMenuItem(
                                             value: entry.key,
+                                            enabled: entry.key != 'submitted',
                                             child: Text(entry.value)))
                                         .toList(),
                                     onChanged: (status) async {
-                                      if (status == null) return;
+                                      if (status == null ||
+                                          status == application['status']) {
+                                        return;
+                                      }
                                       final messenger =
                                           ScaffoldMessenger.of(context);
                                       try {
@@ -490,6 +467,70 @@ class _EmployerApplicationsScreenState
                                     }),
                               )),
                       ]),
+      );
+}
+
+class _CreateJobDialog extends StatefulWidget {
+  const _CreateJobDialog();
+
+  @override
+  State<_CreateJobDialog> createState() => _CreateJobDialogState();
+}
+
+class _CreateJobDialogState extends State<_CreateJobDialog> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _location = TextEditingController();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('สร้างตำแหน่งงาน'),
+        content: Form(
+          key: _form,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+                key: const Key('job-title'),
+                controller: _title,
+                decoration: const InputDecoration(labelText: 'ชื่อตำแหน่ง'),
+                validator: (v) => (v ?? '').trim().length < 3
+                    ? 'ชื่อตำแหน่งอย่างน้อย 3 ตัวอักษร'
+                    : null),
+            TextFormField(
+                key: const Key('job-description'),
+                controller: _description,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'รายละเอียด')),
+            TextFormField(
+                key: const Key('job-location'),
+                controller: _location,
+                decoration: const InputDecoration(labelText: 'สถานที่'))
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('ยกเลิก')),
+          FilledButton(
+              onPressed: () {
+                if (!(_form.currentState?.validate() ?? false)) return;
+                Navigator.pop(context, {
+                  'title': _title.text.trim(),
+                  'description': _description.text.trim(),
+                  'location': _location.text.trim(),
+                });
+              },
+              child: const Text('สร้าง'))
+        ],
       );
 }
 

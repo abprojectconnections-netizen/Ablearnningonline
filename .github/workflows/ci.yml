@@ -405,6 +405,22 @@ jobs:
             --target=integration_test/admin_journey_test.dart \
             -d web-server --web-port=56901 --browser-name=chrome --headless \
             --dart-define=API_BASE_URL=http://localhost:8080/api/v1
+      - name: Corporate journey (create path, assign employee, budget report)
+        working-directory: ab_learning_app
+        run: |
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/corporate_journey_test.dart \
+            -d web-server --web-port=56901 --browser-name=chrome --headless \
+            --dart-define=API_BASE_URL=http://localhost:8080/api/v1
+      - name: Employer journey (post job, review application, talent search)
+        working-directory: ab_learning_app
+        run: |
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/employer_journey_test.dart \
+            -d web-server --web-port=56901 --browser-name=chrome --headless \
+            --dart-define=API_BASE_URL=http://localhost:8080/api/v1
       - name: Logs on failure
         if: failure()
         run: |
