@@ -457,42 +457,55 @@ jobs:
       - uses: actions/setup-go@v4
         with:
           go-version: '1.26.x'
-      - name: Build and start the API (dev seed, codes in the log)
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          cache: true
+      - name: Build the API and the app dependencies
         shell: pwsh
-        working-directory: ab-learning-api
         run: |
+          Push-Location ab-learning-api
           go build -o "$env:RUNNER_TEMP\ab-api.exe" ./cmd/api
+          Pop-Location
+          Push-Location ab_learning_app
+          flutter pub get
+          Pop-Location
+      # One step: a process started in a step is stopped when that step
+      # ends on Windows runners, so the API and the tests share this step.
+      - name: Start the API (dev seed) and run all role journeys on Windows
+        shell: pwsh
+        run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\uploads" | Out-Null
           $env:PORT = '8080'
           $env:APP_ENV = 'dev'
           $env:DB_DSN = 'ab_app:ab_app_pw@tcp(127.0.0.1:3306)/ab_learning?parseTime=true&charset=utf8mb4&loc=UTC'
           $env:JWT_SECRET = 'ci-only-insecure-secret'
-          $env:MIGRATIONS_DIR = "$PWD\db\migrations"
+          $env:MIGRATIONS_DIR = "$PWD\ab-learning-api\db\migrations"
           $env:SEED_DEV = 'true'
           $env:AUTH_DELIVERY = 'log'
           $env:UPLOAD_DIR = "$env:RUNNER_TEMP\uploads"
           $env:RATE_LIMIT_REQUESTS = '1000'
-          Start-Process -FilePath "$env:RUNNER_TEMP\ab-api.exe" -NoNewWindow `
+          $api = Start-Process -FilePath "$env:RUNNER_TEMP\ab-api.exe" -PassThru -NoNewWindow `
             -RedirectStandardOutput "$env:RUNNER_TEMP\api.log" `
             -RedirectStandardError "$env:RUNNER_TEMP\api.err.log"
-      - name: Wait for health
-        shell: bash
-        run: |
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8080/api/v1/health; then exit 0; fi
-            sleep 2
-          done
-          cat "$RUNNER_TEMP/api.err.log" || true
-          exit 1
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.2'
-          cache: true
-      - name: All role journeys on the Windows desktop build
-        working-directory: ab_learning_app
-        run: |
-          flutter pub get
+          $healthy = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            if ($api.HasExited) { break }
+            try {
+              Invoke-RestMethod http://127.0.0.1:8080/api/v1/health | Out-Null
+              $healthy = $true; break
+            } catch { Start-Sleep -Seconds 2 }
+          }
+          if (-not $healthy) {
+            Get-Content "$env:RUNNER_TEMP\api.err.log" -Tail 50
+            throw "API did not become healthy (exited: $($api.HasExited))"
+          }
+          Push-Location ab_learning_app
           flutter test integration_test -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8080/api/v1
+          $code = $LASTEXITCODE
+          Pop-Location
+          Stop-Process -Id $api.Id -ErrorAction SilentlyContinue
+          exit $code
       - name: API log on failure
         if: failure()
         shell: bash
