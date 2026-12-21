@@ -1,3 +1,4 @@
+import 'package:ab_learning_app/core/network/token_store.dart';
 import 'package:ab_learning_app/core/storage/key_value_backend.dart';
 import 'package:ab_learning_app/core/storage/token_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,5 +42,72 @@ void main() {
 
     await tabB.clear();
     expect(await tabA.readAccessToken(), 'learner');
+  });
+
+  group('remember me off (mobile/desktop)', () {
+    setUp(() => TokenStorage.sessionOnlySupported = true);
+    tearDown(() async {
+      await TokenStorage(backend: _MapBackend()).clear();
+    });
+
+    test('keeps tokens in memory only and removes stored ones', () async {
+      final keystore = _MapBackend();
+      final storage = TokenStorage(backend: keystore);
+      await storage.saveTokens(accessToken: 'old', refreshToken: 'r-old');
+      expect(keystore.values, isNotEmpty);
+
+      await storage.saveTokens(
+          accessToken: 'a2', refreshToken: 'r2', persist: false);
+      expect(keystore.values, isEmpty);
+      expect(await storage.readAccessToken(), 'a2');
+      expect(await storage.readRefreshToken(), 'r2');
+
+      // Another instance in the same run (the app creates several) sees it.
+      final other = TokenStorage(backend: _MapBackend());
+      expect(await other.readAccessToken(), 'a2');
+
+      // A new run of the app reads only the keystore: signed out.
+      await storage.clear();
+      expect(await TokenStorage(backend: keystore).readAccessToken(), isNull);
+    });
+
+    test('a later remembered login is persisted again', () async {
+      final keystore = _MapBackend();
+      final storage = TokenStorage(backend: keystore);
+      await storage.saveTokens(
+          accessToken: 's', refreshToken: 'rs', persist: false);
+      await storage.saveTokens(accessToken: 'p', refreshToken: 'rp');
+      expect(keystore.values.values, containsAll(['p', 'rp']));
+      expect(await storage.readAccessToken(), 'p');
+    });
+
+    test('SecureTokenStore passes "remember me" through', () async {
+      final keystore = _MapBackend();
+      final store = SecureTokenStore(storage: TokenStorage(backend: keystore));
+      await store.save(accessToken: 'a', refreshToken: 'r', persist: false);
+      expect(keystore.values, isEmpty);
+      expect(await store.readAccessToken(), 'a');
+      await store.save(accessToken: 'b', refreshToken: 'r');
+      expect(keystore.values.values, contains('b'));
+    });
+
+    test('clear signs out of a session-only login', () async {
+      final storage = TokenStorage(backend: _MapBackend());
+      await storage.saveTokens(
+          accessToken: 's', refreshToken: 'rs', persist: false);
+      await storage.clear();
+      expect(await storage.readAccessToken(), isNull);
+      expect(await storage.readRefreshToken(), isNull);
+    });
+  });
+
+  test('web keeps using its per-tab backend when remember me is off', () async {
+    TokenStorage.sessionOnlySupported = false;
+    addTearDown(() => TokenStorage.sessionOnlySupported = true);
+    final tab = _MapBackend();
+    final storage = TokenStorage(backend: tab);
+    await storage.saveTokens(
+        accessToken: 'w', refreshToken: 'rw', persist: false);
+    expect(tab.values.values, containsAll(['w', 'rw']));
   });
 }
