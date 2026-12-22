@@ -29,6 +29,9 @@ class AppColors {
   /// Progress track / inactive dot (#E2E8F0).
   static const track = Color(0xFFE2E8F0);
 
+  /// Track of a switch that is off.
+  static const switchOff = Color(0xFFCBD5E1);
+
   /// Neutral chip background (#F1F5F9).
   static const chipBg = Color(0xFFF1F5F9);
 
@@ -54,8 +57,15 @@ class AppColors {
   static const pillSuccessFg = Color(0xFF166534);
   static const pillWarnFg = Color(0xFF92400E);
   static const pillErrorFg = Color(0xFF991B1B);
+
+  /// Destructive buttons and logout; dark enough for white text (4.8:1).
+  static const danger = Color(0xFFDC2626);
   static const pillLiveBg = Color(0xFFCFFAFE);
   static const pillLiveFg = Color(0xFF0E7490);
+
+  /// Hint box on forms and checkout (amber).
+  static const noticeBg = Color(0xFFFFFBEB);
+  static const noticeBorder = Color(0xFFFDE68A);
 
   // Coin chip (#FEF3C7 / #92400E)
   static const coinBg = Color(0xFFFEF3C7);

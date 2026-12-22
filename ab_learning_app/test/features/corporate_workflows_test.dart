@@ -230,8 +230,8 @@ void main() {
       expect(find.text('2 คน · สิทธิ์ ดูอย่างเดียว'), findsOneWidget);
       expect(find.byType(Switch), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
-      expect(find.text('active'), findsOneWidget);
-      expect(find.text('inactive'), findsOneWidget);
+      expect(find.text('ใช้งานอยู่'), findsOneWidget);
+      expect(find.text('ปิดใช้งาน'), findsOneWidget);
     });
 
     testWidgets('load failure offers retry', (t) async {

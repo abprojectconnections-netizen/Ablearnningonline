@@ -197,7 +197,7 @@ void main() {
       expect(find.text('Server Course'), findsOneWidget);
       expect(find.text('Server Lesson One'), findsOneWidget);
       expect(find.text('1:30'), findsOneWidget);
-      expect(find.textContaining('lessons completed'), findsNothing);
+      expect(find.textContaining('บทเรียนที่เรียนจบ'), findsNothing);
 
       await tester.tap(find.text('Server Lesson One'));
       await tester.pumpAndSettle();
@@ -208,7 +208,7 @@ void main() {
       useViewport(tester, mobileSize);
       await tester.pumpWidget(_app('/course/c1/curriculum'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('lessons completed'), findsOneWidget);
+      expect(find.textContaining('บทเรียนที่เรียนจบ'), findsOneWidget);
     });
   });
 }

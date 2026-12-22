@@ -7,6 +7,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../data/reviews_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// Reviews of one course plus a form for the learner's own rating.
 /// States: loading, error (retry), empty, list. Only enrolled learners can
@@ -106,28 +107,15 @@ class _CourseReviewsScreenState extends State<CourseReviewsScreen> {
     final page = _page;
     return SubPageScaffold(
       title: 'รีวิวคอร์ส',
+      activeRoute: '/explore',
       fallbackRoute: '/course/${widget.courseId}',
       children: [
         if (_loading && page == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (_failed && page == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 48),
-            child: Column(
-              children: [
-                Text(
-                  'โหลดรีวิวไม่สำเร็จ',
-                  style: AppTypography.base(
-                    13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-              ],
-            ),
+          AppStateView.error(
+            message: 'โหลดรีวิวไม่สำเร็จ',
+            onRetry: _load,
           )
         else if (page != null) ...[
           _Summary(page: page),
@@ -142,13 +130,8 @@ class _CourseReviewsScreenState extends State<CourseReviewsScreen> {
           ),
           const SectionLabel('รีวิวจากผู้เรียน'),
           if (page.items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                'ยังไม่มีรีวิว เป็นคนแรกที่รีวิวคอร์สนี้',
-                style: AppTypography.base(13, color: AppColors.textSecondary),
-              ),
-            ),
+            const AppStateView.empty(
+                message: 'ยังไม่มีรีวิว เป็นคนแรกที่รีวิวคอร์สนี้'),
           for (final r in page.items) ...[
             _ReviewTile(review: r),
             const SizedBox(height: 8),
@@ -178,7 +161,7 @@ class _Stars extends StatelessWidget {
             child: Icon(
               i <= value ? Icons.star : Icons.star_border,
               size: size,
-              color: const Color(0xFFF59E0B),
+              color: AppColors.warning,
             ),
           ),
       ],

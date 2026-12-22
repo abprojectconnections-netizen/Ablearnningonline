@@ -6,6 +6,7 @@ import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../../data/mock/current_user.dart';
 import '../data/live_repository.dart';
 import 'live_widgets.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// Live classes: upcoming / live now, or past ones with their replay.
 class LiveListScreen extends StatefulWidget {
@@ -63,6 +64,7 @@ class _LiveListScreenState extends State<LiveListScreen> {
     final items = _items;
     return SubPageScaffold(
       title: 'Live',
+      activeRoute: '/live',
       fallbackRoute: CurrentUser.homeRouteFor(CurrentUser.role),
       children: [
         SegmentedButton<bool>(
@@ -70,19 +72,17 @@ class _LiveListScreenState extends State<LiveListScreen> {
             ButtonSegment(value: false, label: Text('กำลังจะมาถึง')),
             ButtonSegment(value: true, label: Text('ย้อนหลัง')),
           ],
+          showSelectedIcon: false,
           selected: {_past},
           onSelectionChanged: (v) => _switch(v.first),
         ),
         const SizedBox(height: 12),
         if (_failed)
-          LiveStateMessage(text: 'โหลดรายการไลฟ์ไม่สำเร็จ', onRetry: _load)
+          AppStateView.error(message: 'โหลดรายการไลฟ์ไม่สำเร็จ', onRetry: _load)
         else if (items == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (items.isEmpty)
-          LiveStateMessage(text: _emptyText)
+          AppStateView.empty(message: _emptyText)
         else
           for (final s in items) ...[
             LiveSessionCard(session: s, onTap: () => _open(s)),

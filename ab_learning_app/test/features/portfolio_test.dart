@@ -220,7 +220,7 @@ void main() {
   testWidgets('error state has a working retry', (t) async {
     await _pump(t, _FakePortfolio(failLoads: 1));
     expect(find.text('โหลด Portfolio ไม่สำเร็จ'), findsOneWidget);
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(find.text('เพิ่มผลงาน'), findsOneWidget);
   });

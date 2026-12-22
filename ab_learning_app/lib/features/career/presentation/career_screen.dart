@@ -8,28 +8,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../../data/mock/current_user.dart';
 import '../data/career_repository.dart';
-
-Widget _message(String text, {VoidCallback? onRetry}) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 40),
-    child: Column(
-      children: [
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: AppTypography.base(13, color: AppColors.textSecondary),
-        ),
-        if (onRetry != null)
-          TextButton(onPressed: onRetry, child: const Text('ลองใหม่')),
-      ],
-    ),
-  );
-}
-
-const _loading = Padding(
-  padding: EdgeInsets.symmetric(vertical: 40),
-  child: Center(child: CircularProgressIndicator()),
-);
+import '../../../core/widgets/app_state_view.dart';
 
 class _Progress extends StatelessWidget {
   const _Progress(this.path);
@@ -96,6 +75,7 @@ class _CareerScreenState extends State<CareerScreen> {
     final paths = _paths;
     return SubPageScaffold(
       title: 'Career',
+      activeRoute: '/career',
       fallbackRoute: CurrentUser.homeRouteFor(CurrentUser.role),
       children: [
         Text(
@@ -104,11 +84,12 @@ class _CareerScreenState extends State<CareerScreen> {
         ),
         const SizedBox(height: 12),
         if (_failed)
-          _message('โหลดเส้นทางอาชีพไม่สำเร็จ', onRetry: _load)
+          AppStateView.error(
+              message: 'โหลดเส้นทางอาชีพไม่สำเร็จ', onRetry: _load)
         else if (paths == null)
-          _loading
+          const AppStateView.loading()
         else if (paths.isEmpty)
-          _message('ยังไม่มีเส้นทางอาชีพ')
+          const AppStateView.empty(message: 'ยังไม่มีเส้นทางอาชีพ')
         else
           for (final p in paths) ...[
             AppCard(
@@ -183,26 +164,38 @@ class _CareerPathScreenState extends State<CareerPathScreen> {
         const SizedBox(height: 12),
         _Progress(p),
         const SectionLabel('ทักษะที่ต้องมี'),
-        for (final s in p.skills)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              s.have ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: s.have ? AppColors.primary : AppColors.textSecondary,
-            ),
-            title: Text(s.name),
-            subtitle: Text(s.have ? 'มีแล้ว' : 'ยังขาด · ${s.levelLabel}'),
+        AppCard.list(
+          child: Column(
+            children: [
+              for (final s in p.skills)
+                ListTile(
+                  leading: Icon(
+                    s.have ? Icons.check_circle : Icons.radio_button_unchecked,
+                    color: s.have ? AppColors.primary : AppColors.textSecondary,
+                  ),
+                  title: Text(s.name),
+                  subtitle:
+                      Text(s.have ? 'มีแล้ว' : 'ยังขาด · ${s.levelLabel}'),
+                ),
+            ],
           ),
+        ),
         if (p.courses.isNotEmpty) ...[
           const SectionLabel('คอร์สแนะนำสำหรับทักษะที่ยังขาด'),
-          for (final c in p.courses)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.play_circle_outline),
-              title: Text(c.title),
-              subtitle: Text(c.skill),
-              onTap: () => context.push('/course/${c.id}'),
+          AppCard.list(
+            child: Column(
+              children: [
+                for (final c in p.courses)
+                  ListTile(
+                    leading: const Icon(Icons.play_circle_outline),
+                    title: Text(c.title),
+                    subtitle: Text(c.skill),
+                    trailing: const Icon(Icons.chevron_right, size: 18),
+                    onTap: () => context.push('/course/${c.id}'),
+                  ),
+              ],
             ),
+          ),
         ],
       ],
     );
@@ -213,14 +206,16 @@ class _CareerPathScreenState extends State<CareerPathScreen> {
     final p = _path;
     return SubPageScaffold(
       title: p?.title ?? 'Career',
+      activeRoute: '/career',
       fallbackRoute: '/career',
       children: [
         if (p != null)
           _body(p)
         else if (_failed)
-          _message('โหลดเส้นทางอาชีพไม่สำเร็จ', onRetry: _load)
+          AppStateView.error(
+              message: 'โหลดเส้นทางอาชีพไม่สำเร็จ', onRetry: _load)
         else
-          _loading,
+          const AppStateView.loading(),
       ],
     );
   }

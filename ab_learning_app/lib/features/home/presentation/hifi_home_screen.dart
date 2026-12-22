@@ -13,12 +13,12 @@ import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_progress_bar.dart';
-import '../../../core/widgets/app_sidebar.dart';
 import '../../../core/widgets/gradient_course_card.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/status_pill.dart';
 import 'home_content.dart';
 import 'home_sample_data.dart';
+import '../../../core/widgets/role_scaffold.dart';
 
 class HifiHomeScreen extends StatefulWidget {
   const HifiHomeScreen({super.key});
@@ -133,11 +133,6 @@ class _HomeMobile extends StatelessWidget {
                         titleSize: 14,
                         subtitleSize: 11.5,
                         subtitle: 'ถาม AI Tutor เพื่อวางแผนการเรียนของคุณ',
-                        buttonPadding: EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        buttonFontSize: 12,
                         titleGap: 4,
                         subtitleGap: 10,
                       ),
@@ -170,7 +165,6 @@ class _HomeMobile extends StatelessWidget {
       ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: 0,
-        // Learn / Community / Profile tabs have no screens yet (ignored).
         onTap: (index) => NavTargets.onTab(context, index),
       ),
     );
@@ -262,126 +256,102 @@ class _HomeDesktop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppSidebar(
-            activeKey: 'home',
-            onSelect: (key) => NavTargets.onSidebar(context, key),
-          ),
-          Expanded(
-            child: ColoredBox(
-              color: AppColors.background,
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    return DesktopShell(
+      activeRoute: '/home',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'สวัสดี, $name 👋',
-                              style: AppTypography.base(
-                                19,
-                                weight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              'มาต่อการเรียนรู้ของวันนี้กันเถอะ',
-                              style: AppTypography.base(
-                                12.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        _UserActions(gap: 16, initial: initial),
-                      ],
+                    Text(
+                      'สวัสดี, $name 👋',
+                      style: AppTypography.pageTitle,
                     ),
-                    const SizedBox(height: 20),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Expanded(
-                            flex: 2,
-                            child: _HeroCard(
-                              titleSize: 16,
-                              subtitleSize: 12.5,
-                              subtitle:
-                                  'ถาม AI Tutor เพื่อวางแผนการเรียนของคุณแบบเฉพาะบุคคล',
-                              buttonPadding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 9,
-                              ),
-                              buttonFontSize: 12.5,
-                              titleGap: 6,
-                              subtitleGap: 14,
-                            ),
-                          ),
-                          const SizedBox(width: 18),
-                          Expanded(
-                            child: AppCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Career Path Progress',
-                                    style: AppTypography.base(
-                                      12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    '${(content.careerProgress * 100).round()}%',
-                                    style: AppTypography.base(
-                                      20,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  AppProgressBar(value: content.careerProgress),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      'มาต่อการเรียนรู้ของวันนี้กันเถอะ',
+                      style: AppTypography.base(
+                        12.5,
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    if (content.recommended.isNotEmpty) ...[
-                      const _SectionTitle('แนะนำสำหรับคุณ'),
-                      const SizedBox(height: 12),
-                      CardGrid(
-                        columns: 3,
-                        children: [
-                          for (final course in content.recommended)
-                            _recommendedCard(context, course),
-                        ],
-                      ),
-                    ],
-                    if (content.live != null) ...[
-                      const SizedBox(height: 22),
-                      const _SectionTitle('Live กำลังจะเริ่ม'),
-                      const SizedBox(height: 12),
-                      CardGrid(
-                          columns: 3, children: [_LiveCard(content.live!)]),
-                    ],
                   ],
                 ),
+                _UserActions(gap: 16, initial: initial),
+              ],
+            ),
+            const SizedBox(height: 20),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Expanded(
+                    flex: 2,
+                    child: _HeroCard(
+                      titleSize: 16,
+                      subtitleSize: 12.5,
+                      subtitle:
+                          'ถาม AI Tutor เพื่อวางแผนการเรียนของคุณแบบเฉพาะบุคคล',
+                      titleGap: 6,
+                      subtitleGap: 14,
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Career Path Progress',
+                            style: AppTypography.base(
+                              12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${(content.careerProgress * 100).round()}%',
+                            style: AppTypography.base(
+                              20,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          AppProgressBar(value: content.careerProgress),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 22),
+            if (content.recommended.isNotEmpty) ...[
+              const _SectionTitle('แนะนำสำหรับคุณ'),
+              const SizedBox(height: 12),
+              CardGrid(
+                columns: 3,
+                children: [
+                  for (final course in content.recommended)
+                    _recommendedCard(context, course),
+                ],
+              ),
+            ],
+            if (content.live != null) ...[
+              const SizedBox(height: 22),
+              const _SectionTitle('Live กำลังจะเริ่ม'),
+              const SizedBox(height: 12),
+              CardGrid(columns: 3, children: [_LiveCard(content.live!)]),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -448,7 +418,7 @@ class _SectionTitle extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: AppTypography.base(14, weight: FontWeight.w600),
+        style: AppTypography.sectionTitle,
       ),
     );
   }
@@ -484,8 +454,6 @@ class _HeroCard extends StatelessWidget {
     required this.titleSize,
     required this.subtitleSize,
     required this.subtitle,
-    required this.buttonPadding,
-    required this.buttonFontSize,
     required this.titleGap,
     required this.subtitleGap,
   });
@@ -493,8 +461,6 @@ class _HeroCard extends StatelessWidget {
   final double titleSize;
   final double subtitleSize;
   final String subtitle;
-  final EdgeInsets buttonPadding;
-  final double buttonFontSize;
   final double titleGap;
   final double subtitleGap;
 
@@ -525,8 +491,6 @@ class _HeroCard extends StatelessWidget {
           AppButton.inverse(
             label: 'ถาม AI Tutor →',
             onPressed: () => context.push('/tutor'),
-            fontSize: buttonFontSize,
-            padding: buttonPadding,
           ),
         ],
       ),
@@ -545,7 +509,12 @@ class _UserActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.search, size: 18, color: AppColors.textSecondary),
+        IconButton(
+          tooltip: 'ค้นหา',
+          icon: const Icon(Icons.search, size: 20),
+          color: AppColors.textSecondary,
+          onPressed: () => context.push('/search'),
+        ),
         SizedBox(width: gap),
         const NotificationBell(),
         SizedBox(width: gap),

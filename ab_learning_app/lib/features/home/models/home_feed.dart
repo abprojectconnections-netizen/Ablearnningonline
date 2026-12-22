@@ -1,4 +1,4 @@
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/colors.dart';
 import 'package:flutter/material.dart';
 
 /// Mirrors the response of GET /api/v1/home in `05-openapi.yaml`.
@@ -46,7 +46,7 @@ class CourseSummary {
     this.discountPrice,
     this.ratingAvg,
     this.progressPct,
-    this.thumbnailGradient = AppColors.primaryGradient,
+    this.thumbnailGradient = AppGradients.brand,
   });
 
   final int id;
@@ -74,14 +74,14 @@ class CourseSummary {
   static Gradient _gradientFor(String? key) {
     switch (key) {
       case 'accent':
-        return AppColors.accentGradient;
+        return AppGradients.live;
       case 'secondary':
         return const LinearGradient(
           colors: <Color>[AppColors.secondary, AppColors.primary],
         );
       case 'primary':
       default:
-        return AppColors.primaryGradient;
+        return AppGradients.brand;
     }
   }
 }

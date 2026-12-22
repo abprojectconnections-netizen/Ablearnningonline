@@ -176,17 +176,18 @@ void main() {
     await tester.pumpWidget(_app('/explore'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('☰'));
+    await tester.tap(find.text('ตัวกรอง'));
     await tester.pumpAndSettle();
-    expect(find.text('ตัวกรอง'), findsOneWidget);
+    expect(find.text('ใช้ตัวกรอง'), findsOneWidget);
 
     await tester.tap(find.text('4.8 ★ ขึ้นไป'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ใช้ตัวกรอง'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ตัวกรอง'), findsNothing);
-    expect(find.text('☰ •'), findsOneWidget);
+    // The sheet is closed and the button marks the active filter.
+    expect(find.text('ใช้ตัวกรอง'), findsNothing);
+    expect(find.text('ตัวกรอง •'), findsOneWidget);
   });
 }
 

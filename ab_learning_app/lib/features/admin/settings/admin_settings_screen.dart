@@ -5,6 +5,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_card.dart';
 import 'admin_settings_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 String _errorText(Object e) {
   if (e is AdminSettingsException) {
@@ -89,7 +90,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('ยกเลิก'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(input.text),
             child: const Text('บันทึก'),
           ),
@@ -139,33 +140,25 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     final items = _items;
     final Widget body;
     if (items == null && _failed) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('โหลดการตั้งค่าไม่สำเร็จ'),
-            TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-          ],
-        ),
+      body = AppStateView.error(
+        message: 'โหลดการตั้งค่าไม่สำเร็จ',
+        onRetry: _load,
       );
     } else if (items == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const AppStateView.loading();
     } else {
       body = ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                children: [
-                  for (var i = 0; i < items.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    _tile(items[i]),
-                  ],
+          AppCard.list(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _tile(items[i]),
                 ],
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -179,7 +172,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('ตั้งค่าระบบ')),
+      appBar: AppBar(title: const Text('Settings')),
       body: body,
     );
   }
@@ -249,7 +242,6 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
   Widget _entry(AuditEntry e) {
     final meta = e.metadata.isEmpty ? '' : '\n${e.metadata}';
     return ListTile(
-      dense: true,
       title: Text('${e.action} · ${e.target}'),
       subtitle: Text('${e.actor} · ${e.when}$meta'),
     );
@@ -279,21 +271,26 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
           ),
           const SizedBox(height: 12),
           if (_items.isEmpty && _loading)
-            const Center(child: CircularProgressIndicator())
+            const AppStateView.loading()
           else if (_items.isEmpty && _failed)
-            Column(
-              children: [
-                const Text('โหลด Audit Log ไม่สำเร็จ'),
-                TextButton(
-                  onPressed: () => _load(reset: true),
-                  child: const Text('ลองใหม่'),
-                ),
-              ],
+            AppStateView.error(
+              message: 'โหลด Audit Log ไม่สำเร็จ',
+              onRetry: () => _load(reset: true),
             )
           else if (_items.isEmpty)
-            const Center(child: Text('ยังไม่มีรายการ'))
+            const AppStateView.empty(
+                message: 'ยังไม่มีรายการ', icon: Icons.history_outlined)
           else ...[
-            for (final e in _items) _entry(e),
+            AppCard.list(
+              child: Column(
+                children: [
+                  for (var i = 0; i < _items.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _entry(_items[i]),
+                  ],
+                ],
+              ),
+            ),
             if (_nextBefore != null)
               TextButton(
                 onPressed: _loading ? null : () => _load(reset: false),

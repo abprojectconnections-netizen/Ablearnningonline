@@ -1,77 +1,88 @@
 import 'package:flutter/material.dart';
 
+import '../navigation/role_menus.dart';
 import '../theme/colors.dart';
 import '../theme/typography.dart';
 
-/// `.bottomnav` — Home / Explore / Learn / Community / Profile.
+/// `.bottomnav`: the mobile menu bar, the same for every role.
 class AppBottomNav extends StatelessWidget {
-  const AppBottomNav({super.key, this.currentIndex = 0, this.onTap});
+  const AppBottomNav({
+    super.key,
+    this.items = learnerBottomTabs,
+    this.currentIndex = 0,
+    this.onTap,
+  });
 
+  final List<RoleNavItem> items;
   final int currentIndex;
   final ValueChanged<int>? onTap;
 
-  static const _items = <({IconData icon, String label})>[
-    (icon: Icons.home_outlined, label: 'Home'),
-    (icon: Icons.search, label: 'Explore'),
-    (icon: Icons.school_outlined, label: 'Learn'),
-    (icon: Icons.chat_bubble_outline, label: 'Community'),
-    (icon: Icons.person_outline, label: 'Profile'),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
+    return Material(
+      color: Colors.white,
+      shape: const Border(top: BorderSide(color: AppColors.border)),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 9, bottom: 12),
+        child: SizedBox(
+          height: 60,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < _items.length; i++)
+              for (var i = 0; i < items.length; i++)
                 Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == currentIndex,
-                    label: _items[i].label,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onTap == null ? null : () => onTap!(i),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _items[i].icon,
-                            size: 20,
-                            color: i == currentIndex
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _items[i].label,
-                            style: AppTypography.base(
-                              10,
-                              weight: i == currentIndex
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: i == currentIndex
-                                  ? AppColors.primary
-                                  : AppColors.textSecondary,
-                              height: 1.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  child: _Tab(
+                    item: items[i],
+                    active: i == currentIndex,
+                    onTap: onTap == null ? null : () => onTap!(i),
                   ),
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({required this.item, required this.active, required this.onTap});
+
+  final RoleNavItem item;
+  final bool active;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active ? AppColors.primary : AppColors.textSecondary;
+    return Semantics(
+      button: true,
+      selected: active,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(item.icon, size: 22, color: color),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              // Long module names shrink instead of being cut off.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.tabLabel,
+                  maxLines: 1,
+                  style: AppTypography.base(
+                    11,
+                    weight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: color,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

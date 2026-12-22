@@ -6,13 +6,14 @@ import '../theme/colors.dart';
 import '../theme/radius.dart';
 import '../theme/typography.dart';
 import 'package:ab_learning_app/core/navigation/role_menus.dart';
+import '../navigation/logout.dart';
 
 /// Lets QA / stakeholders jump between roles without needing five separate
 /// backend accounts. Once real auth exists, this becomes a dev-only tool
 /// (or is removed) rather than the primary way to reach a role.
-Future<void> showRoleSwitcherSheet(BuildContext context) {
+Future<void> showRoleSwitcherSheet(BuildContext host) {
   return showModalBottomSheet(
-    context: context,
+    context: host,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
       borderRadius:
@@ -70,8 +71,7 @@ Future<void> showRoleSwitcherSheet(BuildContext context) {
                   style: AppTypography.body.copyWith(color: AppColors.error)),
               onTap: () {
                 Navigator.of(context).pop();
-                CurrentUser.logout();
-                context.go('/login');
+                logoutAndOpenLogin(host);
               },
             ),
           ],

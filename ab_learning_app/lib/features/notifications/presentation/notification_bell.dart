@@ -63,7 +63,7 @@ class _NotificationBellState extends State<NotificationBell> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDC2626),
+                      color: AppColors.danger,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(

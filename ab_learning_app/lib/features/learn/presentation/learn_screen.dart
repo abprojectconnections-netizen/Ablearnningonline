@@ -8,11 +8,12 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_progress_bar.dart';
-import '../../../core/widgets/app_sidebar.dart';
 import '../../../core/widgets/gradient_course_card.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../corporate/presentation/company_paths_section.dart';
 import 'learn_sample_data.dart';
+import '../../../core/widgets/role_scaffold.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// "My Learning" (bottom tab "Learn" / sidebar "My Learning").
 ///
@@ -61,36 +62,18 @@ class _LearnScreenState extends State<LearnScreen> {
   Widget? _stateView() {
     final courses = _courses;
     if (courses != null && courses.isNotEmpty) return null;
-    final Widget content;
     if (_failed) {
-      content = Column(
-        children: [
-          Text(
-            'โหลดคอร์สของคุณไม่สำเร็จ',
-            style: AppTypography.base(13, color: AppColors.textSecondary),
-          ),
-          TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-        ],
-      );
-    } else if (courses == null) {
-      content = const CircularProgressIndicator();
-    } else {
-      content = Column(
-        children: [
-          Text(
-            'ยังไม่มีคอร์สที่ลงทะเบียน',
-            style: AppTypography.base(13, color: AppColors.textSecondary),
-          ),
-          TextButton(
-            onPressed: () => context.go('/explore'),
-            child: const Text('เลือกคอร์ส'),
-          ),
-        ],
+      return AppStateView.error(
+        message: 'โหลดคอร์สของคุณไม่สำเร็จ',
+        onRetry: _load,
       );
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Center(child: content),
+    if (courses == null) return const AppStateView.loading();
+    return AppStateView.empty(
+      message: 'ยังไม่มีคอร์สที่ลงทะเบียน',
+      icon: Icons.school_outlined,
+      actionLabel: 'เลือกคอร์ส',
+      onAction: () => context.go('/explore'),
     );
   }
 
@@ -115,9 +98,9 @@ class _LearnScreenState extends State<LearnScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
+                const Text(
                   'My Learning',
-                  style: AppTypography.base(16, weight: FontWeight.w700),
+                  style: AppTypography.pageTitle,
                 ),
                 const SizedBox(height: 14),
                 const CompanyPathsSection(),
@@ -173,50 +156,35 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Widget _buildDesktop(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppSidebar(
-            activeKey: 'learn',
-            onSelect: (k) => NavTargets.onSidebar(context, k),
-          ),
-          Expanded(
-            child: ColoredBox(
-              color: AppColors.background,
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'My Learning',
-                      style: AppTypography.base(19, weight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 20),
-                    const CompanyPathsSection(),
-                    if (_stateView() case final view?) view,
-                    CardGrid(
-                      columns: 3,
-                      children: [
-                        for (final c in _courses ?? const <EnrolledCourse>[])
-                          GradientCourseCard(
-                            title: c.title,
-                            gradient: c.gradient,
-                            extra: AppProgressBar(value: c.progress),
-                            meta: _ProgressMeta(progress: c.progress),
-                            onTap: () => _resume(context, c),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+    return DesktopShell(
+      activeRoute: '/learn',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'My Learning',
+              style: AppTypography.pageTitle,
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+            const CompanyPathsSection(),
+            if (_stateView() case final view?) view,
+            CardGrid(
+              columns: 3,
+              children: [
+                for (final c in _courses ?? const <EnrolledCourse>[])
+                  GradientCourseCard(
+                    title: c.title,
+                    gradient: c.gradient,
+                    extra: AppProgressBar(value: c.progress),
+                    meta: _ProgressMeta(progress: c.progress),
+                    onTap: () => _resume(context, c),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -105,6 +105,7 @@ class _AiTutorScreenState extends State<HifiAiTutorScreen> {
   Widget build(BuildContext context) {
     return SubPageScaffold(
       title: 'AI Tutor',
+      activeRoute: '/tutor',
       fallbackRoute: '/home',
       bottom: Container(
         decoration: const BoxDecoration(

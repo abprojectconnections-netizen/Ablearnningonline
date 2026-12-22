@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Typography tokens (design-tokens.json → type.scale).
 ///
-/// Font families: Inter (Latin) with Noto Sans Thai fallback. The font files are
-/// not bundled yet, so the platform falls back to its system font until the
-/// files are added under `assets/fonts/` and declared in pubspec.yaml.
+/// Font families: Inter (Latin) with Noto Sans Thai fallback, both bundled
+/// under `assets/fonts/`.
 class AppTypography {
   static const String fontFamily = 'Inter';
   static const List<String> fontFamilyFallback = ['Noto Sans Thai'];
@@ -50,6 +49,26 @@ class AppTypography {
     fontSize: 11,
     height: 16 / 11,
     fontWeight: FontWeight.w400,
+  );
+
+  /// Title of a page: the app bar of every module and the heading of a tab.
+  static const pageTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    fontSize: 18,
+    height: 24 / 18,
+    fontWeight: FontWeight.w700,
+    color: Color(0xFF0F172A),
+  );
+
+  /// Heading of a block inside a page.
+  static const sectionTitle = TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    fontSize: 15,
+    height: 22 / 15,
+    fontWeight: FontWeight.w600,
+    color: Color(0xFF0F172A),
   );
 
   /// Base for mockup-specific sizes (12.5px, 13px, 14px, 17px ...). The mockup

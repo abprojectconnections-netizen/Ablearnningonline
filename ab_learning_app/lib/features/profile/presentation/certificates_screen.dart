@@ -7,6 +7,8 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../certificates/data/certificates_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/theme/radius.dart';
 
 /// The learner's certificates from `GET /certificates`; each one downloads
 /// as a PDF. The offline demo shows the mockup's list without downloads.
@@ -78,21 +80,19 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     final items = _items;
     return SubPageScaffold(
       title: 'Certificates',
+      activeRoute: '/certificates',
       children: [
         const SizedBox(height: 8),
         if (_failed)
-          _Message(
-            text: 'โหลดใบเกียรติบัตรไม่สำเร็จ',
-            action: TextButton(onPressed: _load, child: const Text('ลองใหม่')),
+          AppStateView.error(
+            message: 'โหลดใบเกียรติบัตรไม่สำเร็จ',
+            onRetry: _load,
           )
         else if (items == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (items.isEmpty)
-          const _Message(
-            text: 'ยังไม่มีใบเกียรติบัตร\nเรียนจบคอร์สเพื่อรับใบเกียรติบัตร',
+          const AppStateView.empty(
+            message: 'ยังไม่มีใบเกียรติบัตร\nเรียนจบคอร์สเพื่อรับใบเกียรติบัตร',
           )
         else
           for (final c in items) ...[
@@ -104,30 +104,6 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
             const SizedBox(height: 8),
           ],
       ],
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.text, this.action});
-
-  final String text;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: AppTypography.base(13, color: AppColors.textSecondary),
-          ),
-          if (action != null) action!,
-        ],
-      ),
     );
   }
 }
@@ -153,7 +129,7 @@ class _CertificateCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               gradient: AppGradients.warm,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.button),
             ),
             child: const Icon(Icons.workspace_premium, color: Colors.white),
           ),

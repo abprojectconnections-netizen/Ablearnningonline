@@ -7,10 +7,11 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_sidebar.dart';
 import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/responsive.dart';
 import '../data/community_repository.dart';
+import '../../../core/widgets/role_scaffold.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// Learners' feed from `/community/posts`: write a post, like, comment and
 /// delete your own. The offline demo shows the mockup's read-only feed.
@@ -224,36 +225,20 @@ class _CommunityScreenState extends State<CommunityScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Text('Community',
-            style: AppTypography.base(18, weight: FontWeight.w700)),
+        const Text('Community', style: AppTypography.pageTitle),
         const SizedBox(height: 12),
         if (!_repo.bundledOnly) ...[
           _composerCard(),
           const SizedBox(height: 12),
         ],
         if (_failed)
-          Column(
-            children: [
-              Text(
-                'โหลดโพสต์ไม่สำเร็จ',
-                style: AppTypography.base(13, color: AppColors.textSecondary),
-              ),
-              TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-            ],
-          )
+          AppStateView.error(message: 'โหลดโพสต์ไม่สำเร็จ', onRetry: _load)
         else if (posts == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (posts.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Text(
-              'ยังไม่มีโพสต์ เริ่มบทสนทนาแรกได้เลย',
-              textAlign: TextAlign.center,
-              style: AppTypography.base(13, color: AppColors.textSecondary),
-            ),
+          const AppStateView.empty(
+            message: 'ยังไม่มีโพสต์ เริ่มบทสนทนาแรกได้เลย',
+            icon: Icons.forum_outlined,
           )
         else
           for (final p in posts) ...[
@@ -274,22 +259,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
           onTap: (i) => NavTargets.onTab(context, i),
         ),
       ),
-      desktop: (context) => Scaffold(
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppSidebar(
-              activeKey: 'community',
-              onSelect: (k) => NavTargets.onSidebar(context, k),
-            ),
-            Expanded(
-              child: ColoredBox(
-                color: AppColors.background,
-                child: CenteredContent(maxWidth: 720, child: _feed()),
-              ),
-            ),
-          ],
-        ),
+      desktop: (context) => DesktopShell(
+        activeRoute: '/community',
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840), child: _feed()),
       ),
     );
   }
@@ -373,15 +346,18 @@ class _CommentsSheetState extends State<_CommentsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            const Text(
               'ความคิดเห็น',
-              style: AppTypography.base(15, weight: FontWeight.w700),
+              style: AppTypography.sectionTitle,
             ),
             const SizedBox(height: 12),
             if (_failed)
-              TextButton(onPressed: _load, child: const Text('ลองใหม่'))
+              AppStateView.error(
+                message: 'โหลดความคิดเห็นไม่สำเร็จ',
+                onRetry: _load,
+              )
             else if (items == null)
-              const Center(child: CircularProgressIndicator())
+              const AppStateView.loading()
             else if (items.isEmpty)
               Text('ยังไม่มีความคิดเห็น', style: secondary)
             else
@@ -427,9 +403,10 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                     ),
                   ),
                 ),
-                IconButton(
+                const SizedBox(width: 8),
+                IconButton.filled(
                   tooltip: 'ส่ง',
-                  icon: const Icon(Icons.send),
+                  icon: const Icon(Icons.send, size: 18),
                   onPressed: _sending ? null : _send,
                 ),
               ],

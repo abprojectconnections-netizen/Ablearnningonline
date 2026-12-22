@@ -8,6 +8,7 @@ import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../wallet/data/wallet_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -84,27 +85,14 @@ class _WalletScreenState extends State<WalletScreen> {
     final snapshot = _snapshot;
     return SubPageScaffold(
       title: 'Wallet',
+      activeRoute: '/wallet',
       children: [
         if (_loading && snapshot == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (_failed && snapshot == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 48),
-            child: Column(
-              children: [
-                Text(
-                  'โหลดข้อมูล Wallet ไม่สำเร็จ',
-                  style: AppTypography.base(
-                    13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-              ],
-            ),
+          AppStateView.error(
+            message: 'โหลดข้อมูล Wallet ไม่สำเร็จ',
+            onRetry: _load,
           )
         else if (snapshot != null) ...[
           _BalanceCard(balance: snapshot.balance),
@@ -125,13 +113,7 @@ class _WalletScreenState extends State<WalletScreen> {
           ],
           const SectionLabel('รายการล่าสุด'),
           if (snapshot.entries.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                'ยังไม่มีรายการ',
-                style: AppTypography.base(13, color: AppColors.textSecondary),
-              ),
-            ),
+            const AppStateView.empty(message: 'ยังไม่มีรายการ'),
           for (final t in snapshot.entries) ...[
             _EntryRow(entry: t),
             const SizedBox(height: 8),

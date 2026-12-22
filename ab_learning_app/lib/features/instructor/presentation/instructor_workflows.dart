@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/inline_banner.dart';
+import '../../../core/widgets/status_labels.dart';
 
 class InstructorDraft {
   InstructorDraft(
@@ -115,14 +119,15 @@ class _InstructorCreateCourseScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('สร้างคอร์ส')),
+        appBar: AppBar(title: const Text('Course Builder')),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Form(
               key: _formKey,
               child: ListView(padding: const EdgeInsets.all(20), children: [
-                const Text('รายละเอียดคอร์ส', style: AppTypography.h1),
+                const Text('รายละเอียดคอร์ส',
+                    style: AppTypography.sectionTitle),
                 const SizedBox(height: 6),
                 Text('สร้างฉบับร่างและส่งให้ผู้ดูแลตรวจสอบก่อนเผยแพร่',
                     style: AppTypography.body
@@ -139,8 +144,7 @@ class _InstructorCreateCourseScreenState
                             : null),
                 const SizedBox(height: 14),
                 if (_loadError != null)
-                  Text('โหลดหมวดหมู่ไม่สำเร็จ: $_loadError',
-                      style: const TextStyle(color: Colors.red)),
+                  const InlineBanner(message: 'โหลดหมวดหมู่ไม่สำเร็จ'),
                 DropdownButtonFormField<int>(
                     initialValue: _categoryId,
                     decoration: const InputDecoration(labelText: 'หมวดหมู่'),
@@ -163,17 +167,8 @@ class _InstructorCreateCourseScreenState
                             ? 'คำอธิบายควรมีอย่างน้อย 20 ตัวอักษร'
                             : null),
                 const SizedBox(height: 14),
-                Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(AppRadius.input),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
-                    ),
-                    child: const Text(
-                        'บันทึกคอร์สลง API เป็นฉบับร่างได้ การส่งตรวจสอบต้องเพิ่มบทเรียนและวิดีโอก่อน',
-                        style:
-                            TextStyle(color: Color(0xFF78350F), fontSize: 12))),
+                const AppNotice(
+                    'บันทึกเป็นฉบับร่างได้ทันที ก่อนส่งตรวจสอบต้องเพิ่มบทเรียนและวิดีโอ'),
                 const SizedBox(height: 20),
                 FilledButton.icon(
                     onPressed:
@@ -207,13 +202,6 @@ class _InstructorAnalyticsScreenState
   List<Map<String, dynamic>>? _courses;
   bool _failed = false;
 
-  static const _statusLabels = <String, String>{
-    'published': 'เผยแพร่แล้ว',
-    'draft': 'ฉบับร่าง',
-    'pending_review': 'รอตรวจ',
-    'rejected': 'ไม่ผ่าน',
-  };
-
   @override
   void initState() {
     super.initState();
@@ -246,23 +234,13 @@ class _InstructorAnalyticsScreenState
     final status = '${c['status'] ?? ''}';
     final ratingText =
         rating > 0 ? 'คะแนน ${rating.toStringAsFixed(1)}' : 'ยังไม่มีคะแนน';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          leading:
-              const Icon(Icons.insights_outlined, color: AppColors.primary),
-          title: Text('${c['title'] ?? ''}'),
-          subtitle: Text('$students ผู้เรียน · $ratingText · $lessons บทเรียน'),
-          trailing: Text(_statusLabels[status] ?? status),
-          onTap: () => context.push('/instructor/course-builder/${c['id']}'),
-        ),
+    return AppCard.list(
+      child: ListTile(
+        leading: const AppIconBox(Icons.insights_outlined),
+        title: Text('${c['title'] ?? ''}'),
+        subtitle: Text('$students ผู้เรียน · $ratingText · $lessons บทเรียน'),
+        trailing: courseStatusPill(status),
+        onTap: () => context.push('/instructor/course-builder/${c['id']}'),
       ),
     );
   }
@@ -272,24 +250,16 @@ class _InstructorAnalyticsScreenState
     final courses = _courses;
     final Widget body;
     if (courses == null && _failed) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('โหลดข้อมูลคอร์สไม่สำเร็จ'),
-            TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-          ],
-        ),
+      body = AppStateView.error(
+        message: 'โหลดข้อมูลคอร์สไม่สำเร็จ',
+        onRetry: _load,
       );
     } else if (courses == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const AppStateView.loading();
     } else if (courses.isEmpty) {
-      body = Center(
-        child: Text(
-          'ยังไม่มีคอร์ส สร้างคอร์สแรกได้ที่ My Courses',
-          style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-        ),
-      );
+      body = const AppStateView.empty(
+          message: 'ยังไม่มีคอร์ส สร้างคอร์สแรกได้ที่ My Courses',
+          icon: Icons.insights_outlined);
     } else {
       body = RefreshIndicator(
         onRefresh: _load,
@@ -300,7 +270,7 @@ class _InstructorAnalyticsScreenState
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Course Analytics')),
+      appBar: AppBar(title: const Text('Analytics')),
       body: body,
     );
   }

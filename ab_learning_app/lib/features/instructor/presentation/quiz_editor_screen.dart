@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/theme/typography.dart';
 import '../domain/quiz_draft.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_tiles.dart';
 
 /// Writes the questions of one quiz lesson. Learners take exactly what is
 /// saved here once the course is published; the answers never reach them.
@@ -125,21 +128,9 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppStateView.loading()
           : _loadError != null || draft == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_loadError ?? '', textAlign: TextAlign.center),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                          onPressed: _load,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('ลองอีกครั้ง')),
-                    ]),
-                  ),
-                )
+              ? AppStateView.error(message: _loadError ?? '', onRetry: _load)
               : _form(draft, readOnly),
     );
   }
@@ -151,7 +142,8 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
         if (readOnly)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Text('คอร์สนี้ส่งตรวจหรือเผยแพร่แล้ว แก้ไขแบบทดสอบไม่ได้'),
+            child:
+                AppNotice('คอร์สนี้ส่งตรวจหรือเผยแพร่แล้ว แก้ไขแบบทดสอบไม่ได้'),
           ),
         TextFormField(
           key: ValueKey('quiz-title-$_rev'),
@@ -190,84 +182,81 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
 
   Widget _questionCard(QuizDraft draft, int i, bool readOnly) {
     final q = draft.questions[i];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text('ข้อ ${i + 1}', style: AppTypography.caption)),
-            if (!readOnly && draft.questions.length > 1)
-              IconButton(
-                tooltip: 'ลบคำถาม',
-                onPressed: () => _edit(() => draft.questions.removeAt(i),
-                    rebuildFields: true),
-                icon: const Icon(Icons.delete_outline),
-              ),
-          ]),
-          TextFormField(
-            key: ValueKey('quiz-q-$i-$_rev'),
-            initialValue: q.question,
-            readOnly: readOnly,
-            minLines: 1,
-            maxLines: 4,
-            decoration: const InputDecoration(labelText: 'คำถาม'),
-            onChanged: (v) => q.question = v,
-          ),
-          const SizedBox(height: 8),
-          const Text('ตัวเลือก (เลือกวงกลมหน้าคำตอบที่ถูก)',
-              style: AppTypography.caption),
-          RadioGroup<int>(
-            groupValue: q.correctIndex,
-            onChanged: (v) {
-              if (!readOnly && v != null) _edit(() => q.correctIndex = v);
-            },
-            child: Column(children: [
-              for (var j = 0; j < q.choices.length; j++)
-                Row(children: [
-                  Radio<int>(
-                    key: ValueKey('quiz-q-$i-correct-$j'),
-                    value: j,
-                    enabled: !readOnly,
-                  ),
-                  Expanded(
-                    child: TextFormField(
-                      key: ValueKey('quiz-q-$i-c-$j-$_rev'),
-                      initialValue: q.choices[j],
-                      readOnly: readOnly,
-                      decoration: InputDecoration(
-                          labelText: 'ตัวเลือก ${QuestionDraft.idFor(j)}'),
-                      onChanged: (v) => q.choices[j] = v,
-                    ),
-                  ),
-                  if (!readOnly && q.canRemoveChoice)
-                    IconButton(
-                      tooltip: 'ลบตัวเลือก',
-                      onPressed: () =>
-                          _edit(() => q.removeChoice(j), rebuildFields: true),
-                      icon: const Icon(Icons.close),
-                    ),
-                ]),
-            ]),
-          ),
-          if (!readOnly && q.canAddChoice)
-            TextButton.icon(
-              key: ValueKey('quiz-q-$i-add-choice'),
-              onPressed: () => _edit(q.addChoice),
-              icon: const Icon(Icons.add),
-              label: const Text('เพิ่มตัวเลือก'),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('ข้อ ${i + 1}', style: AppTypography.caption)),
+          if (!readOnly && draft.questions.length > 1)
+            IconButton(
+              tooltip: 'ลบคำถาม',
+              onPressed: () =>
+                  _edit(() => draft.questions.removeAt(i), rebuildFields: true),
+              icon: const Icon(Icons.delete_outline),
             ),
-          TextFormField(
-            key: ValueKey('quiz-q-$i-skill-$_rev'),
-            initialValue: q.skillTag,
-            readOnly: readOnly,
-            decoration: const InputDecoration(
-                labelText: 'ทักษะที่วัด (ไม่บังคับ)',
-                helperText: 'ใช้แสดงผลแยกตามทักษะให้ผู้เรียน'),
-            onChanged: (v) => q.skillTag = v,
-          ),
         ]),
-      ),
+        TextFormField(
+          key: ValueKey('quiz-q-$i-$_rev'),
+          initialValue: q.question,
+          readOnly: readOnly,
+          minLines: 1,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'คำถาม'),
+          onChanged: (v) => q.question = v,
+        ),
+        const SizedBox(height: 8),
+        const Text('ตัวเลือก (เลือกวงกลมหน้าคำตอบที่ถูก)',
+            style: AppTypography.caption),
+        RadioGroup<int>(
+          groupValue: q.correctIndex,
+          onChanged: (v) {
+            if (!readOnly && v != null) _edit(() => q.correctIndex = v);
+          },
+          child: Column(children: [
+            for (var j = 0; j < q.choices.length; j++)
+              Row(children: [
+                Radio<int>(
+                  key: ValueKey('quiz-q-$i-correct-$j'),
+                  value: j,
+                  enabled: !readOnly,
+                ),
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('quiz-q-$i-c-$j-$_rev'),
+                    initialValue: q.choices[j],
+                    readOnly: readOnly,
+                    decoration: InputDecoration(
+                        labelText: 'ตัวเลือก ${QuestionDraft.idFor(j)}'),
+                    onChanged: (v) => q.choices[j] = v,
+                  ),
+                ),
+                if (!readOnly && q.canRemoveChoice)
+                  IconButton(
+                    tooltip: 'ลบตัวเลือก',
+                    onPressed: () =>
+                        _edit(() => q.removeChoice(j), rebuildFields: true),
+                    icon: const Icon(Icons.close),
+                  ),
+              ]),
+          ]),
+        ),
+        if (!readOnly && q.canAddChoice)
+          TextButton.icon(
+            key: ValueKey('quiz-q-$i-add-choice'),
+            onPressed: () => _edit(q.addChoice),
+            icon: const Icon(Icons.add),
+            label: const Text('เพิ่มตัวเลือก'),
+          ),
+        TextFormField(
+          key: ValueKey('quiz-q-$i-skill-$_rev'),
+          initialValue: q.skillTag,
+          readOnly: readOnly,
+          decoration: const InputDecoration(
+              labelText: 'ทักษะที่วัด (ไม่บังคับ)',
+              helperText: 'ใช้แสดงผลแยกตามทักษะให้ผู้เรียน'),
+          onChanged: (v) => q.skillTag = v,
+        ),
+      ]),
     );
   }
 }

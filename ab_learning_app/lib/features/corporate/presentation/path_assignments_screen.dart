@@ -7,6 +7,9 @@ import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../data/assignments_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_progress_bar.dart';
 
 /// One learning path: who it is assigned to and how far they are. The org
 /// admin can assign more employees; each new seat is charged to the
@@ -119,7 +122,7 @@ class _CorporatePathScreenState extends ConsumerState<CorporatePathScreen> {
 
   Widget _tile(PathAssignment a) {
     final pct = a.progress.clamp(0, 100) / 100;
-    return Card(
+    return AppCard.list(
       child: ListTile(
         title: Text(a.name),
         subtitle: Column(
@@ -131,7 +134,7 @@ class _CorporatePathScreenState extends ConsumerState<CorporatePathScreen> {
               '${a.progress.toStringAsFixed(0)}%',
             ),
             const SizedBox(height: 6),
-            LinearProgressIndicator(value: pct.toDouble()),
+            AppProgressBar(value: pct.toDouble()),
           ],
         ),
         trailing: widget.canAssign && !_repo.bundledOnly
@@ -151,22 +154,18 @@ class _CorporatePathScreenState extends ConsumerState<CorporatePathScreen> {
     final items = _items;
     final Widget body;
     if (items == null && _failed) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('โหลดข้อมูลไม่สำเร็จ'),
-            TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-          ],
-        ),
+      body = AppStateView.error(
+        message: 'โหลดข้อมูลไม่สำเร็จ',
+        onRetry: _load,
       );
     } else if (items == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const AppStateView.loading();
     } else {
       body = ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('ผู้ได้รับมอบหมาย ${items.length} คน', style: AppTypography.h2),
+          Text('ผู้ได้รับมอบหมาย ${items.length} คน',
+              style: AppTypography.sectionTitle),
           const SizedBox(height: 4),
           Text(
             'มอบหมายแล้วพนักงานจะลงทะเบียนเรียนทันที ค่าคอร์สหักจากงบ'
@@ -175,10 +174,8 @@ class _CorporatePathScreenState extends ConsumerState<CorporatePathScreen> {
           ),
           const SizedBox(height: 12),
           if (items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('ยังไม่ได้มอบหมายให้ใคร')),
-            ),
+            const AppStateView.empty(
+                message: 'ยังไม่ได้มอบหมายให้ใคร', icon: Icons.groups_outlined),
           for (final a in items) _tile(a),
         ],
       );
@@ -242,7 +239,7 @@ class _PickEmployeesDialogState extends State<_PickEmployeesDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('ยกเลิก'),
         ),
-        TextButton(
+        FilledButton(
           onPressed: _picked.isEmpty
               ? null
               : () => Navigator.of(context).pop(_picked.toList()),

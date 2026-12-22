@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../data/mock/models.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
 
 double _money(Object? v) => v is num ? v.toDouble() : 0;
 
@@ -84,17 +86,12 @@ class _InstructorRevenueScreenState
     final data = _data;
     final Widget body;
     if (data == null && _failed) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('โหลดข้อมูลรายได้ไม่สำเร็จ'),
-            TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-          ],
-        ),
+      body = AppStateView.error(
+        message: 'โหลดข้อมูลรายได้ไม่สำเร็จ',
+        onRetry: _load,
       );
     } else if (data == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const AppStateView.loading();
     } else {
       final payouts = (data['payouts'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
@@ -103,27 +100,15 @@ class _InstructorRevenueScreenState
         padding: const EdgeInsets.all(16),
         children: [
           KpiRow(stats: _kpis(data)),
-          const SizedBox(height: 20),
-          const Text('Payout History', style: AppTypography.h2),
-          const SizedBox(height: 8),
+          const AppSectionHeader('ประวัติการจ่ายเงิน'),
           if (payouts.isEmpty)
-            Text(
-              'ยังไม่มีรอบการจ่ายเงิน',
-              style:
-                  AppTypography.body.copyWith(color: AppColors.textSecondary),
-            )
+            const AppStateView.empty(
+                message: 'ยังไม่มีรอบการจ่ายเงิน',
+                icon: Icons.payments_outlined)
           else
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: Column(
-                  children: [for (final p in payouts) _payout(p)],
-                ),
+            AppCard.list(
+              child: Column(
+                children: [for (final p in payouts) _payout(p)],
               ),
             ),
         ],

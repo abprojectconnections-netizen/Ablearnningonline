@@ -13,6 +13,9 @@ import '../../../data/mock/models.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../checkout/data/orders_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/hifi_button.dart';
 
 enum _PaymentMethod { promptPay, card, mobileBanking, abWallet }
 
@@ -278,9 +281,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text('เลือกวิธีชำระเงิน',
-                    style:
-                        AppTypography.h1.copyWith(fontWeight: FontWeight.w700)),
+                const Text('เลือกวิธีชำระเงิน', style: AppTypography.pageTitle),
                 const SizedBox(height: 4),
                 Text('ชำระเงินอย่างปลอดภัยเพื่อเริ่มเรียนได้ทันที',
                     style: AppTypography.body
@@ -301,31 +302,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   _buildPaymentMethods(),
                 ],
                 const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
-                  ),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline,
-                          size: 18, color: Color(0xFF92400E)),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'โหมดตัวอย่าง: ระบบจะแสดงผลการชำระสำเร็จและลงทะเบียนให้ แต่จะไม่มีการตัดเงินจริง',
-                          style: TextStyle(
-                              color: Color(0xFF78350F),
-                              fontSize: 12,
-                              height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const AppNotice(
+                    'โหมดตัวอย่าง: ระบบจะแสดงผลการชำระสำเร็จและลงทะเบียนให้ แต่จะไม่มีการตัดเงินจริง'),
                 const SizedBox(height: 16),
               ],
             ),
@@ -334,41 +312,24 @@ class _PaymentScreenState extends State<PaymentScreen> {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.cardBorder)),
-          ),
+        child: AppCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: 52,
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _isProcessing ? null : () => _pay(course),
-                  icon: _isProcessing
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.lock_outline),
-                  label: Text(_isProcessing
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: AppButton.primary(
+                  icon: Icons.lock_outline,
+                  label: _isProcessing
                       ? 'กำลังดำเนินการ...'
-                      : 'ชำระเงิน ${summary.priceLabel}'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.button)),
-                    textStyle: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                      : 'ชำระเงิน ${summary.priceLabel}',
+                  loading: _isProcessing,
+                  onPressed: _isProcessing ? null : () => _pay(course),
+                  expand: true,
                 ),
               ),
               const SizedBox(height: 7),
-              const Text('🔒 ข้อมูลการชำระเงินได้รับการปกป้อง',
+              const Text('ข้อมูลการชำระเงินได้รับการปกป้อง',
                   style:
                       TextStyle(color: AppColors.textSecondary, fontSize: 11)),
             ],
@@ -382,7 +343,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('ช่องทางการชำระเงิน', style: AppTypography.h2),
+        const Text('ช่องทางการชำระเงิน', style: AppTypography.sectionTitle),
         const SizedBox(height: 10),
         for (final details in _availableMethods) ...[
           _PaymentMethodTile(
@@ -403,17 +364,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
         : _priceValue(summary.originalPriceLabel!);
     final savings = originalPrice == null ? 0 : originalPrice - currentPrice;
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('สรุปรายการ', style: AppTypography.h2),
+          const Text('สรุปรายการ', style: AppTypography.sectionTitle),
           const SizedBox(height: 14),
           Row(
             children: [

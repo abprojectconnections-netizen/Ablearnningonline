@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
-import '../../../core/theme/typography.dart';
 import 'quiz_editor_screen.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/status_labels.dart';
 
 class InstructorCourseBuilderScreen extends ConsumerStatefulWidget {
   const InstructorCourseBuilderScreen({required this.courseId, super.key});
@@ -252,100 +255,94 @@ class _InstructorCourseBuilderScreenState
               label: const Text('เพิ่มบท'))
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppStateView.loading()
           : _error != null
-              ? Center(
-                  child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                            onPressed: _load,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('ลองอีกครั้ง'))
-                      ])))
-              : ListView(padding: const EdgeInsets.all(16), children: [
-                  Text('สถานะ: ${course?['status'] ?? 'draft'}',
-                      style: AppTypography.caption),
-                  const SizedBox(height: 12),
-                  if (sections.isEmpty)
-                    const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                            'เพิ่มบทและวิดีโอบทเรียนเพื่อเตรียมส่งตรวจสอบ')),
-                  for (final section in sections)
-                    Card(
-                        child: ExpansionTile(
-                      key: PageStorageKey('section-${section['id']}'),
-                      initiallyExpanded: true,
-                      title: Text('${section['title'] ?? 'บทเรียน'}'),
-                      subtitle: Text(
-                          '${(section['lessons'] as List<dynamic>? ?? const []).length} บทเรียน'),
-                      children: [
-                        for (final lesson
-                            in (section['lessons'] as List<dynamic>? ??
-                                const []))
-                          ListTile(
-                              leading:
-                                  Icon(_lessonIcon(lesson['type'] as String?)),
-                              title: Text('${lesson['title'] ?? ''}'),
-                              subtitle: lesson['type'] == 'quiz'
-                                  ? Text(_questionCount(lesson) > 0
-                                      ? '${_questionCount(lesson)} คำถาม'
-                                      : 'ยังไม่มีคำถาม')
-                                  : null,
-                              trailing: lesson['type'] == 'quiz'
-                                  ? const Icon(Icons.chevron_right)
-                                  : null,
-                              onTap: lesson['type'] == 'quiz' && !_busy
-                                  ? () => _openQuiz(
-                                      (lesson as Map).cast<String, dynamic>())
-                                  : null),
-                        if (_editable)
-                          Align(
-                              alignment: Alignment.centerRight,
-                              child: Wrap(spacing: 4, children: [
-                                TextButton.icon(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _addQuizLesson(section),
-                                    icon: const Icon(Icons.quiz_outlined),
-                                    label: const Text('เพิ่มแบบทดสอบ')),
-                                TextButton.icon(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _addVideoLesson(section),
-                                    icon: const Icon(
-                                        Icons.video_library_outlined),
-                                    label: const Text('เพิ่มวิดีโอ')),
-                              ])),
-                      ],
-                    )),
-                  if (_editable && !_readyToSubmit)
-                    const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text(
-                            'ก่อนส่งตรวจสอบ: ต้องมีบทเรียนอย่างน้อยหนึ่งรายการ ทุกวิดีโอต้องอัปโหลดแล้ว และทุกแบบทดสอบต้องมีคำถาม')),
-                  if (_editable)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: FilledButton.icon(
-                            onPressed:
-                                _busy || !_readyToSubmit ? null : _submit,
-                            icon: _busy
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2))
-                                : const Icon(Icons.send_outlined),
-                            label: const Text('ส่งตรวจสอบ'))),
-                  if (course?['status'] == 'pending_review')
-                    const Text('คอร์สอยู่ระหว่างการตรวจสอบ'),
-                  if (course?['status'] == 'published')
-                    const Text('คอร์สนี้เผยแพร่แล้ว'),
-                ]),
+              ? AppStateView.error(message: _error!, onRetry: _load)
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  children: [
+                      Row(children: [
+                        courseStatusPill('${course?['status'] ?? 'draft'}')
+                      ]),
+                      const SizedBox(height: 12),
+                      if (sections.isEmpty)
+                        const AppStateView.empty(
+                            message:
+                                'เพิ่มบทและวิดีโอบทเรียนเพื่อเตรียมส่งตรวจสอบ',
+                            icon: Icons.playlist_add_outlined),
+                      for (final section in sections)
+                        AppCard.list(
+                          child: ExpansionTile(
+                            key: PageStorageKey('section-${section['id']}'),
+                            initiallyExpanded: true,
+                            title: Text('${section['title'] ?? 'บทเรียน'}'),
+                            subtitle: Text(
+                                '${(section['lessons'] as List<dynamic>? ?? const []).length} บทเรียน'),
+                            children: [
+                              for (final lesson
+                                  in (section['lessons'] as List<dynamic>? ??
+                                      const []))
+                                ListTile(
+                                    leading: Icon(
+                                        _lessonIcon(lesson['type'] as String?)),
+                                    title: Text('${lesson['title'] ?? ''}'),
+                                    subtitle: lesson['type'] == 'quiz'
+                                        ? Text(_questionCount(lesson) > 0
+                                            ? '${_questionCount(lesson)} คำถาม'
+                                            : 'ยังไม่มีคำถาม')
+                                        : null,
+                                    trailing: lesson['type'] == 'quiz'
+                                        ? const Icon(Icons.chevron_right)
+                                        : null,
+                                    onTap: lesson['type'] == 'quiz' && !_busy
+                                        ? () => _openQuiz((lesson as Map)
+                                            .cast<String, dynamic>())
+                                        : null),
+                              if (_editable)
+                                Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Wrap(spacing: 4, children: [
+                                      TextButton.icon(
+                                          onPressed: _busy
+                                              ? null
+                                              : () => _addQuizLesson(section),
+                                          icon: const Icon(Icons.quiz_outlined),
+                                          label: const Text('เพิ่มแบบทดสอบ')),
+                                      TextButton.icon(
+                                          onPressed: _busy
+                                              ? null
+                                              : () => _addVideoLesson(section),
+                                          icon: const Icon(
+                                              Icons.video_library_outlined),
+                                          label: const Text('เพิ่มวิดีโอ')),
+                                    ])),
+                            ],
+                          ),
+                        ),
+                      if (_editable && !_readyToSubmit)
+                        const Padding(
+                            padding: EdgeInsets.only(top: 12),
+                            child: AppNotice(
+                                'ก่อนส่งตรวจสอบ: ต้องมีบทเรียนอย่างน้อยหนึ่งรายการ ทุกวิดีโอต้องอัปโหลดแล้ว และทุกแบบทดสอบต้องมีคำถาม')),
+                      if (_editable)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: FilledButton.icon(
+                                onPressed:
+                                    _busy || !_readyToSubmit ? null : _submit,
+                                icon: _busy
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2))
+                                    : const Icon(Icons.send_outlined),
+                                label: const Text('ส่งตรวจสอบ'))),
+                      if (course?['status'] == 'pending_review')
+                        const Text('คอร์สอยู่ระหว่างการตรวจสอบ'),
+                      if (course?['status'] == 'published')
+                        const Text('คอร์สนี้เผยแพร่แล้ว'),
+                    ]),
     );
   }
 }

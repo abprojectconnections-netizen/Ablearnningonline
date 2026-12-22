@@ -19,7 +19,7 @@ void main() {
     await waitFor(t, find.text('Data Storytelling with SQL'));
 
     // Explore → search → open a course the learner does not own yet.
-    await tapWhenVisible(t, find.text('Explore'));
+    await openModule(t, 'Explore');
     await tapWhenVisible(t, find.byType(TextField));
     await waitFor(t, find.byType(TextField));
     await t.enterText(find.byType(TextField).last, 'Go Backend');
@@ -32,6 +32,6 @@ void main() {
     await tapWhenVisible(t, find.text('เริ่มเรียนเลย'));
     // The bought course's real lessons, not the bundled demo course.
     await waitFor(t, find.text('Project layout'));
-    expect(find.textContaining('lessons completed'), findsNothing);
+    expect(find.textContaining('บทเรียนที่เรียนจบ'), findsNothing);
   });
 }

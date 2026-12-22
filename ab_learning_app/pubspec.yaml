@@ -29,3 +29,26 @@ flutter:
   assets:
     - assets/icons/
     - assets/branding/
+  # Bundled so the text looks the same on web, Windows and mobile, online or
+  # offline (SIL Open Font License, see assets/fonts/OFL-*.txt).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter_700Bold.ttf
+          weight: 700
+    - family: Noto Sans Thai
+      fonts:
+        - asset: assets/fonts/NotoSansThai_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansThai_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansThai_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansThai_700Bold.ttf
+          weight: 700

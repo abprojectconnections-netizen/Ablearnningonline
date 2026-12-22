@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/status_pill.dart';
+import '../../../core/widgets/status_labels.dart';
+import '../../../core/theme/button_styles.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
   const AdminUsersScreen({super.key});
@@ -109,7 +114,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('จัดการผู้ใช้')),
+      appBar: AppBar(title: const Text('Users')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(
             onChanged: (value) {
@@ -124,33 +129,35 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             style:
                 AppTypography.caption.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 8),
-        if (loading)
-          const Center(
-              child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator())),
-        if (error != null) _ErrorPanel(message: error!, onRetry: _load),
+        if (loading) const AppStateView.loading(),
+        if (error != null)
+          AppStateView.error(
+            message: 'โหลดข้อมูลไม่สำเร็จ',
+            onRetry: _load,
+          ),
         for (final user in users)
-          _Panel(
-              child: ListTile(
-            leading: CircleAvatar(
-                child: Text((user['first_name'] as String? ??
-                        user['email'] as String? ??
-                        '?')
-                    .characters
-                    .first)),
-            title: Text('${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'
-                .trim()),
-            subtitle: Text('${user['email']} · ${user['role']}'),
-            trailing: Switch(
-                value: user['status'] == 'active',
-                onChanged: loading ? null : (value) => _setStatus(user, value)),
-            onTap: () => _changeRole(user),
-          )),
+          AppCard.list(
+            child: ListTile(
+              leading: CircleAvatar(
+                  child: Text((user['first_name'] as String? ??
+                          user['email'] as String? ??
+                          '?')
+                      .characters
+                      .first)),
+              title: Text(
+                  '${user['first_name'] ?? ''} ${user['last_name'] ?? ''}'
+                      .trim()),
+              subtitle: Text('${user['email']} · ${user['role']}'),
+              trailing: Switch(
+                  value: user['status'] == 'active',
+                  onChanged:
+                      loading ? null : (value) => _setStatus(user, value)),
+              onTap: () => _changeRole(user),
+            ),
+          ),
         if (!loading && error == null && users.isEmpty)
-          const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('ไม่พบผู้ใช้'))),
+          const AppStateView.empty(
+              message: 'ไม่พบผู้ใช้', icon: Icons.person_search_outlined),
         const SizedBox(height: 8),
         const Text('แตะบัญชีเพื่อเปลี่ยนบทบาท · ปิดสวิตช์เพื่อระงับบัญชี',
             style: AppTypography.caption),
@@ -230,51 +237,52 @@ class _AdminModerationScreenState extends ConsumerState<AdminModerationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ตรวจสอบคอร์ส')),
+        appBar: AppBar(title: const Text('Course Moderation')),
         body: loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppStateView.loading()
             : error != null
-                ? _ErrorPanel(message: error!, onRetry: _load)
+                ? AppStateView.error(
+                    message: 'โหลดข้อมูลไม่สำเร็จ',
+                    onRetry: _load,
+                  )
                 : courses.isEmpty
-                    ? const Center(child: Text('ไม่มีคอร์สรอตรวจสอบ'))
+                    ? const AppStateView.empty(
+                        message: 'ไม่มีคอร์สรอตรวจสอบ',
+                        icon: Icons.fact_check_outlined)
                     : ListView(padding: const EdgeInsets.all(16), children: [
                         Text('${courses.length} คอร์สรอตรวจสอบ',
                             style: AppTypography.caption
                                 .copyWith(color: AppColors.textSecondary)),
                         const SizedBox(height: 10),
                         for (final course in courses)
-                          _Panel(
-                              child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(course['title'] as String? ?? '',
-                                            style: AppTypography.h2),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                            'ผู้สอน: ${course['instructor_name'] ?? course['instructor'] ?? '-'}',
-                                            style: AppTypography.caption),
-                                        const SizedBox(height: 14),
-                                        Row(children: [
-                                          Expanded(
-                                              child: OutlinedButton(
-                                                  onPressed: () => _review(
-                                                      course,
-                                                      approve: false),
-                                                  child: const Text(
-                                                      'ส่งกลับแก้ไข'))),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                              child: FilledButton.icon(
-                                                  onPressed: () => _review(
-                                                      course,
-                                                      approve: true),
-                                                  icon: const Icon(Icons.check),
-                                                  label: const Text('อนุมัติ')))
-                                        ]),
-                                      ]))),
+                          AppCard(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(course['title'] as String? ?? '',
+                                      style: AppTypography.sectionTitle),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                      'ผู้สอน: ${course['instructor_name'] ?? course['instructor'] ?? '-'}',
+                                      style: AppTypography.caption),
+                                  const SizedBox(height: 14),
+                                  Row(children: [
+                                    Expanded(
+                                        child: OutlinedButton(
+                                            onPressed: () =>
+                                                _review(course, approve: false),
+                                            child: const Text('ส่งกลับแก้ไข'))),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                        child: FilledButton.icon(
+                                            onPressed: () =>
+                                                _review(course, approve: true),
+                                            icon: const Icon(Icons.check),
+                                            label: const Text('อนุมัติ')))
+                                  ]),
+                                ]),
+                          ),
                       ]),
       );
 }
@@ -333,6 +341,7 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
                     onPressed: () => Navigator.pop(context, false),
                     child: const Text('ยกเลิก')),
                 FilledButton(
+                    style: AppButtonStyles.danger(),
                     onPressed: () => Navigator.pop(context, true),
                     child: const Text('คืนเงิน'))
               ],
@@ -353,73 +362,45 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('รายการชำระเงิน')),
+        appBar: AppBar(title: const Text('Payments')),
         body: loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppStateView.loading()
             : error != null
-                ? _ErrorPanel(message: error!, onRetry: _load)
+                ? AppStateView.error(
+                    message: 'โหลดข้อมูลไม่สำเร็จ',
+                    onRetry: _load,
+                  )
                 : payments.isEmpty
-                    ? const Center(child: Text('ไม่มีรายการชำระเงิน'))
+                    ? const AppStateView.empty(
+                        message: 'ไม่มีรายการชำระเงิน',
+                        icon: Icons.receipt_long_outlined)
                     : ListView(padding: const EdgeInsets.all(16), children: [
-                        _Panel(
-                            child: Padding(
-                                padding: const EdgeInsets.all(18),
-                                child: Text(
-                                    'รายการชำระเงิน ${payments.length} รายการ',
-                                    style: AppTypography.h2))),
+                        Text(
+                          'รายการชำระเงิน ${payments.length} รายการ',
+                          style: AppTypography.caption
+                              .copyWith(color: AppColors.textSecondary),
+                        ),
                         const SizedBox(height: 12),
                         for (final payment in payments)
-                          _Panel(
-                              child: ListTile(
-                            leading: const CircleAvatar(
-                                child: Icon(Icons.receipt_long_outlined)),
-                            title: Text(
-                                '${payment['reference'] ?? payment['id'] ?? 'รายการ'}'),
-                            subtitle: Text(
-                                '${payment['customer_name'] ?? payment['customer'] ?? payment['user_email'] ?? ''} · ฿${payment['amount'] ?? 0} · ${payment['status'] ?? ''}'),
-                            trailing: payment['status'] == 'refunded'
-                                ? const Chip(label: Text('คืนเงินแล้ว'))
-                                : TextButton(
-                                    onPressed: () => _refund(payment),
-                                    child: const Text('คืนเงิน')),
-                          )),
+                          AppCard.list(
+                            child: ListTile(
+                              leading:
+                                  const AppIconBox(Icons.receipt_long_outlined),
+                              title: Text(
+                                  '${payment['reference'] ?? payment['id'] ?? 'รายการ'}'),
+                              subtitle: Text(
+                                  '${payment['customer_name'] ?? payment['customer'] ?? payment['user_email'] ?? ''} · ฿${payment['amount'] ?? 0} · ${paymentStatusLabel('${payment['status'] ?? ''}')}'),
+                              trailing: payment['status'] == 'refunded'
+                                  ? const StatusPill(
+                                      label: 'คืนเงินแล้ว',
+                                      variant: StatusPillVariant.neutral)
+                                  : TextButton(
+                                      onPressed: () => _refund(payment),
+                                      child: const Text('คืนเงิน')),
+                            ),
+                          ),
                       ]),
       );
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.cardBorder)),
-      // ListTile paints ink on the nearest Material; without this the white
-      // box hides the tap feedback.
-      child: Material(type: MaterialType.transparency, child: child));
-}
-
-class _ErrorPanel extends StatelessWidget {
-  const _ErrorPanel({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Center(
-      child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off_outlined),
-            const SizedBox(height: 8),
-            Text('โหลดข้อมูลไม่สำเร็จ: $message', textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: const Text('ลองอีกครั้ง'))
-          ])));
 }
 
 class _RejectReasonDialog extends StatefulWidget {

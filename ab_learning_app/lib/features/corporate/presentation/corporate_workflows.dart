@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart' hide corporateDashboardProvider;
 import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../../../data/mock/current_user.dart';
 import '../../../core/navigation/role_menus.dart';
 import '../application/corporate_controller.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/status_pill.dart';
 
 class CorporateEmployeesScreen extends ConsumerStatefulWidget {
   const CorporateEmployeesScreen({super.key});
@@ -93,7 +96,7 @@ class _CorporateEmployeesScreenState
   Widget build(BuildContext context) {
     final messenger = ScaffoldMessenger.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('พนักงาน')),
+      appBar: AppBar(title: const Text('Employees')),
       floatingActionButton: _canManageEmployees
           ? FloatingActionButton.extended(
               onPressed: _addEmployee,
@@ -134,21 +137,15 @@ class _CorporateEmployeesScreenState
               style: AppTypography.caption
                   .copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: 8),
-          if (_loading)
-            const Center(
-                child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator())),
+          if (_loading) const AppStateView.loading(),
           if (_error != null)
-            Center(
-                child: Column(children: [
-              Text('โหลดพนักงานไม่สำเร็จ: $_error'),
-              TextButton(onPressed: _load, child: const Text('ลองอีกครั้ง'))
-            ])),
+            AppStateView.error(
+              message: 'โหลดพนักงานไม่สำเร็จ',
+              onRetry: _load,
+            ),
           if (!_loading && _error == null && _employees.isEmpty)
-            const Center(
-                child: Padding(
-                    padding: EdgeInsets.all(24), child: Text('ไม่พบพนักงาน'))),
+            const AppStateView.empty(
+                message: 'ไม่พบพนักงาน', icon: Icons.groups_outlined),
           for (final employee in _employees)
             _EmployeeTile(
                 employee: employee,
@@ -183,38 +180,32 @@ class _EmployeeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.cardBorder)),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          leading: CircleAvatar(
-              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-              child: Text(
-                  (employee['name'] ?? employee['email'] ?? '?')
-                      .toString()
-                      .characters
-                      .first,
-                  style: const TextStyle(color: AppColors.primary))),
-          title: Text('${employee['name'] ?? 'ผู้เรียน'}',
-              style: AppTypography.body.copyWith(fontWeight: FontWeight.w600)),
-          subtitle: Text(
-              '${employee['email'] ?? ''} · ${employee['department'] ?? 'ไม่ระบุแผนก'}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis),
-          trailing: canManage
-              ? Switch(
-                  value: employee['status'] == 'active', onChanged: onChanged)
-              : Text('${employee['status'] ?? 'active'}',
-                  style: AppTypography.micro.copyWith(
-                      color: employee['status'] == 'active'
-                          ? AppColors.success
-                          : AppColors.warning)),
-        ),
+    return AppCard.list(
+      child: ListTile(
+        leading: CircleAvatar(
+            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+            child: Text(
+                (employee['name'] ?? employee['email'] ?? '?')
+                    .toString()
+                    .characters
+                    .first,
+                style: const TextStyle(color: AppColors.primary))),
+        title: Text('${employee['name'] ?? 'ผู้เรียน'}',
+            style: AppTypography.body.copyWith(fontWeight: FontWeight.w600)),
+        subtitle: Text(
+            '${employee['email'] ?? ''} · ${employee['department'] ?? 'ไม่ระบุแผนก'}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis),
+        trailing: canManage
+            ? Switch(
+                value: employee['status'] == 'active', onChanged: onChanged)
+            : StatusPill(
+                label:
+                    employee['status'] == 'active' ? 'ใช้งานอยู่' : 'ปิดใช้งาน',
+                variant: employee['status'] == 'active'
+                    ? StatusPillVariant.success
+                    : StatusPillVariant.neutral,
+              ),
       ),
     );
   }
@@ -320,24 +311,15 @@ class _CorporateLearningPathsScreenState
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('เส้นทางการเรียนขององค์กร', style: AppTypography.h2),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Center(
-                child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator())),
+          if (_loading) const AppStateView.loading(),
           if (_error != null)
-            Center(
-                child: Column(children: [
-              Text('โหลดเส้นทางไม่สำเร็จ: $_error'),
-              TextButton(onPressed: _load, child: const Text('ลองอีกครั้ง'))
-            ])),
+            AppStateView.error(
+              message: 'โหลดเส้นทางไม่สำเร็จ',
+              onRetry: _load,
+            ),
           if (!_loading && _error == null && _paths.isEmpty)
-            const Center(
-                child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('ยังไม่มี Learning Path'))),
+            const AppStateView.empty(
+                message: 'ยังไม่มี Learning Path', icon: Icons.route_outlined),
           for (final path in _paths)
             _LearningPathCard(
               path: path,
@@ -357,31 +339,19 @@ class _LearningPathCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final courses = path['courses'] as List<dynamic>? ?? const [];
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-          leading: const CircleAvatar(
-            backgroundColor: Color(0xFFE0E7FF),
-            child: Icon(Icons.route_outlined, color: AppColors.primary),
-          ),
-          title: Text(
-            '${path['name'] ?? 'Learning Path'}',
-            style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text('${courses.length} คอร์ส · ${path['goal'] ?? ''}'),
-          trailing: IconButton(
-            tooltip: 'ผู้ได้รับมอบหมาย',
-            icon: const Icon(Icons.groups_outlined),
-            onPressed: onDetail,
-          ),
+    return AppCard.list(
+      child: ListTile(
+        leading: const AppIconBox(Icons.route_outlined),
+        title: Text(
+          '${path['name'] ?? 'Learning Path'}',
+          style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
         ),
+        subtitle: Text('${courses.length} คอร์ส · ${path['goal'] ?? ''}'),
+        trailing: const Tooltip(
+          message: 'ผู้ได้รับมอบหมาย',
+          child: Icon(Icons.chevron_right),
+        ),
+        onTap: onDetail,
       ),
     );
   }
@@ -396,20 +366,12 @@ class CorporateReportsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(corporateDashboardProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('รายงานการเรียน')),
+      appBar: AppBar(title: const Text('Reports')),
       body: dashboard.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('โหลดรายงานไม่สำเร็จ'),
-              TextButton(
-                onPressed: () => ref.invalidate(corporateDashboardProvider),
-                child: const Text('ลองใหม่'),
-              ),
-            ],
-          ),
+        loading: () => const AppStateView.loading(),
+        error: (error, _) => AppStateView.error(
+          message: 'โหลดรายงานไม่สำเร็จ',
+          onRetry: () => ref.invalidate(corporateDashboardProvider),
         ),
         data: (d) => ListView(
           padding: const EdgeInsets.all(16),
@@ -449,21 +411,14 @@ class _ReportMetric extends StatelessWidget {
   final String detail;
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.cardBorder)),
+  Widget build(BuildContext context) => AppCard(
+        margin: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
               style: AppTypography.caption
                   .copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: 5),
-          Text(value,
-              style: AppTypography.h1.copyWith(
-                  color: AppColors.primary, fontWeight: FontWeight.w700)),
+          Text(value, style: AppTypography.base(22, weight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(detail, style: AppTypography.caption)
         ]),

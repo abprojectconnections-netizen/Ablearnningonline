@@ -5,9 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/app_dependencies.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../data/talent_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/status_labels.dart';
 
 /// Talent search over learners who opted in ("open to work"), from
 /// `/employer/talent`, with a shortlist saved on the server.
@@ -114,14 +118,8 @@ class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
   }
 
   Widget _card(TalentCandidate c) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -155,8 +153,8 @@ class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final s in c.skills) Chip(label: Text(s)),
-              Chip(label: Text('${c.projectCount} ผลงาน')),
+              for (final s in c.skills) AppChip(label: s),
+              AppChip(label: '${c.projectCount} ผลงาน'),
             ],
           ),
         ],
@@ -166,13 +164,10 @@ class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
 
   Widget _results() {
     if (_items.isEmpty && _loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const AppStateView.loading();
     }
     if (_items.isEmpty && _failed) {
-      return _ErrorState(
+      return AppStateView.error(
         message: 'โหลดรายชื่อไม่สำเร็จ',
         onRetry: () => _load(reset: true),
       );
@@ -181,9 +176,9 @@ class _EmployerTalentScreenState extends State<EmployerTalentScreen> {
       final text = _shortlistedOnly
           ? 'ยังไม่มีรายชื่อที่บันทึกไว้'
           : 'ยังไม่มีผู้เรียนที่เปิดรับงานตรงกับคำค้นนี้';
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: Text(text)),
+      return AppStateView.empty(
+        message: text,
+        icon: Icons.person_search_outlined,
       );
     }
     return Column(
@@ -315,39 +310,35 @@ class _EmployerJobsScreenState extends ConsumerState<EmployerJobsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ตำแหน่งงาน')),
+        appBar: AppBar(title: const Text('Jobs')),
         floatingActionButton: FloatingActionButton.extended(
             onPressed: _createJob,
             icon: const Icon(Icons.add),
             label: const Text('เพิ่มตำแหน่ง')),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppStateView.loading()
             : _error != null
-                ? _ErrorState(
-                    message: 'โหลดตำแหน่งงานไม่สำเร็จ: $_error', onRetry: _load)
+                ? AppStateView.error(
+                    message: 'โหลดตำแหน่งงานไม่สำเร็จ',
+                    onRetry: _load,
+                  )
                 : _jobs.isEmpty
-                    ? const Center(child: Text('ยังไม่มีตำแหน่งงาน'))
+                    ? const AppStateView.empty(
+                        message: 'ยังไม่มีตำแหน่งงาน',
+                        icon: Icons.work_outline_rounded)
                     : ListView(padding: const EdgeInsets.all(16), children: [
                         for (final job in _jobs)
-                          Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.card),
-                                  border:
-                                      Border.all(color: AppColors.cardBorder)),
-                              child: ListTile(
-                                  leading: const CircleAvatar(
-                                      backgroundColor: Color(0xFFE0F2FE),
-                                      child: Icon(Icons.work_outline,
-                                          color: AppColors.accent)),
-                                  title: Text('${job['title'] ?? 'ตำแหน่งงาน'}',
-                                      style: AppTypography.body.copyWith(
-                                          fontWeight: FontWeight.w600)),
-                                  subtitle: Text(
-                                      '${job['location'] ?? '-'} · ${job['status'] ?? '-'}'),
-                                  trailing: const Icon(Icons.chevron_right)))
+                          AppCard.list(
+                            child: ListTile(
+                                leading: const AppIconBox(
+                                    Icons.work_outline_rounded),
+                                title: Text('${job['title'] ?? 'ตำแหน่งงาน'}',
+                                    style: AppTypography.body
+                                        .copyWith(fontWeight: FontWeight.w600)),
+                                subtitle: Text('${job['location'] ?? '-'}'),
+                                trailing:
+                                    jobStatusPill('${job['status'] ?? '-'}')),
+                          )
                       ]),
       );
 }
@@ -406,66 +397,64 @@ class _EmployerApplicationsScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ใบสมัคร')),
+        appBar: AppBar(title: const Text('Applications')),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppStateView.loading()
             : _error != null
-                ? _ErrorState(
-                    message: 'โหลดใบสมัครไม่สำเร็จ: $_error', onRetry: _load)
+                ? AppStateView.error(
+                    message: 'โหลดใบสมัครไม่สำเร็จ',
+                    onRetry: _load,
+                  )
                 : _applications.isEmpty
-                    ? const Center(child: Text('ยังไม่มีใบสมัคร'))
+                    ? const AppStateView.empty(
+                        message: 'ยังไม่มีใบสมัคร',
+                        icon: Icons.description_outlined)
                     : ListView(padding: const EdgeInsets.all(16), children: [
                         for (final application in _applications)
-                          Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.card),
-                                  border:
-                                      Border.all(color: AppColors.cardBorder)),
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                    child: Icon(Icons.person_outline)),
-                                title: Text(
-                                    '${application['name'] ?? application['email'] ?? 'ผู้สมัคร'}'),
-                                subtitle: Text(
-                                    '${application['job_title'] ?? '-'} · ${application['email'] ?? ''}'),
-                                trailing: DropdownButton<String>(
-                                    value: _statuses
-                                            .containsKey(application['status'])
-                                        ? application['status'] as String
-                                        : 'submitted',
-                                    items: _statuses.entries
-                                        .map((entry) => DropdownMenuItem(
-                                            value: entry.key,
-                                            enabled: entry.key != 'submitted',
-                                            child: Text(entry.value)))
-                                        .toList(),
-                                    onChanged: (status) async {
-                                      if (status == null ||
-                                          status == application['status']) {
-                                        return;
+                          AppCard.list(
+                            child: ListTile(
+                              leading: const AppIconBox(
+                                  Icons.person_outline_rounded),
+                              title: Text(
+                                  '${application['name'] ?? application['email'] ?? 'ผู้สมัคร'}'),
+                              subtitle: Text(
+                                  '${application['job_title'] ?? '-'} · ${application['email'] ?? ''}'),
+                              trailing: DropdownButton<String>(
+                                  value: _statuses
+                                          .containsKey(application['status'])
+                                      ? application['status'] as String
+                                      : 'submitted',
+                                  items: _statuses.entries
+                                      .map((entry) => DropdownMenuItem(
+                                          value: entry.key,
+                                          enabled: entry.key != 'submitted',
+                                          child: Text(entry.value)))
+                                      .toList(),
+                                  onChanged: (status) async {
+                                    if (status == null ||
+                                        status == application['status']) {
+                                      return;
+                                    }
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    try {
+                                      await ref
+                                          .read(apiClientProvider)
+                                          .updateEmployerApplication(
+                                              (application['id'] as num)
+                                                  .toInt(),
+                                              status: status);
+                                      await _load();
+                                    } catch (error) {
+                                      if (mounted) {
+                                        messenger.showSnackBar(SnackBar(
+                                            content: Text(
+                                                'ปรับสถานะไม่สำเร็จ: $error')));
                                       }
-                                      final messenger =
-                                          ScaffoldMessenger.of(context);
-                                      try {
-                                        await ref
-                                            .read(apiClientProvider)
-                                            .updateEmployerApplication(
-                                                (application['id'] as num)
-                                                    .toInt(),
-                                                status: status);
-                                        await _load();
-                                      } catch (error) {
-                                        if (mounted) {
-                                          messenger.showSnackBar(SnackBar(
-                                              content: Text(
-                                                  'ปรับสถานะไม่สำเร็จ: $error')));
-                                        }
-                                      }
-                                    }),
-                              )),
+                                    }
+                                  }),
+                            ),
+                          ),
                       ]),
       );
 }
@@ -532,20 +521,4 @@ class _CreateJobDialogState extends State<_CreateJobDialog> {
               child: const Text('สร้าง'))
         ],
       );
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(message),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text('ลองอีกครั้ง'))
-      ]));
 }

@@ -3,12 +3,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_dependencies.dart';
 import '../../../core/router/nav_targets.dart';
-import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/app_chip.dart';
-import '../../../core/widgets/app_sidebar.dart';
 import '../../../core/widgets/hifi_text_field.dart';
 import '../../../core/widgets/gradient_course_card.dart';
 import '../../../core/widgets/responsive.dart';
@@ -16,6 +14,8 @@ import '../data/course_catalog_sample.dart';
 import '../data/explore_repository.dart';
 import 'course_filter_sheet.dart';
 import 'course_list_tile.dart';
+import '../../../core/widgets/role_scaffold.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 const _searchHint = 'ค้นหาคอร์ส, สกิล, อาจารย์...';
 
@@ -92,29 +92,14 @@ class _ExploreScreenState extends State<HifiExploreScreen> {
   Widget? _stateView() {
     final courses = _courses;
     if (courses != null && courses.isNotEmpty) return null;
-    final Widget content;
     if (_failed) {
-      content = Column(
-        children: [
-          Text(
-            'โหลดคอร์สไม่สำเร็จ',
-            style: AppTypography.base(13, color: AppColors.textSecondary),
-          ),
-          TextButton(onPressed: _loadCourses, child: const Text('ลองใหม่')),
-        ],
-      );
-    } else if (courses == null) {
-      content = const CircularProgressIndicator();
-    } else {
-      content = Text(
-        'ยังไม่มีคอร์สในหมวดนี้',
-        style: AppTypography.base(13, color: AppColors.textSecondary),
+      return AppStateView.error(
+        message: 'โหลดคอร์สไม่สำเร็จ',
+        onRetry: _loadCourses,
       );
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Center(child: content),
-    );
+    if (courses == null) return const AppStateView.loading();
+    return const AppStateView.empty(message: 'ยังไม่มีคอร์สในหมวดนี้');
   }
 
   void _openSearch() => context.push('/search');
@@ -177,7 +162,8 @@ class _ExploreScreenState extends State<HifiExploreScreen> {
                       ),
                       const SizedBox(width: 8),
                       AppButton.ghost(
-                        label: _filter.isActive ? '☰ •' : '☰',
+                        icon: Icons.tune_rounded,
+                        label: _filter.isActive ? 'ตัวกรอง •' : 'ตัวกรอง',
                         onPressed: _openFilter,
                       ),
                     ],
@@ -238,63 +224,47 @@ class _ExploreScreenState extends State<HifiExploreScreen> {
   // --------------------------------------------------------------- desktop
 
   Widget _buildDesktop(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Not in the Explore mockup, but kept so desktop users can navigate.
-          AppSidebar(
-            activeKey: 'explore',
-            onSelect: (k) => NavTargets.onSidebar(context, k),
-          ),
-          Expanded(
-            child: ColoredBox(
-              color: AppColors.background,
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: HifiTextField(
-                            hint: _searchHint,
-                            fontSize: 13.5,
-                            readOnly: true,
-                            onTap: _openSearch,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        AppButton.ghost(
-                          label: _filter.isActive ? '☰ Filter •' : '☰ Filter',
-                          onPressed: _openFilter,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _categoryChips(_labels),
-                    const SizedBox(height: 20),
-                    Text(
-                      'คอร์สทั้งหมด',
-                      style: AppTypography.base(14, weight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 14),
-                    if (_stateView() case final view?) view,
-                    CardGrid(
-                      columns: 4,
-                      children: [
-                        for (final c in _filteredAll) _courseCard(context, c),
-                      ],
-                    ),
-                  ],
+    return DesktopShell(
+      activeRoute: '/explore',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: HifiTextField(
+                    hint: _searchHint,
+                    readOnly: true,
+                    onTap: _openSearch,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                AppButton.ghost(
+                  icon: Icons.tune_rounded,
+                  label: _filter.isActive ? 'ตัวกรอง •' : 'ตัวกรอง',
+                  onPressed: _openFilter,
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            _categoryChips(_labels),
+            const SizedBox(height: 20),
+            const Text(
+              'คอร์สทั้งหมด',
+              style: AppTypography.sectionTitle,
+            ),
+            const SizedBox(height: 14),
+            if (_stateView() case final view?) view,
+            CardGrid(
+              columns: 4,
+              children: [
+                for (final c in _filteredAll) _courseCard(context, c),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -322,7 +292,7 @@ class _MobileSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
-      child: Text(text, style: AppTypography.base(14, weight: FontWeight.w600)),
+      child: Text(text, style: AppTypography.sectionTitle),
     );
   }
 }

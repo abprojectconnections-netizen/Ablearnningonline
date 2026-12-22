@@ -143,7 +143,7 @@ void main() {
   testWidgets('error state has a working retry', (t) async {
     await _pump(t, _FakeCareer(failLoads: 1), '/career');
     expect(find.text('โหลดเส้นทางอาชีพไม่สำเร็จ'), findsOneWidget);
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(find.text('Backend Developer'), findsOneWidget);
   });
