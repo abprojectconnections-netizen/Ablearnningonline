@@ -42,9 +42,9 @@ class _CompanyPathsSectionState extends State<CompanyPathsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        const Text(
           'จากองค์กรของคุณ',
-          style: AppTypography.base(14, weight: FontWeight.w700),
+          style: AppTypography.sectionTitle,
         ),
         const SizedBox(height: 8),
         for (final p in _paths) ...[

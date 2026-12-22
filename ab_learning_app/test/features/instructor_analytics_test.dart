@@ -69,7 +69,7 @@ void main() {
     expect(find.text('โหลดข้อมูลคอร์สไม่สำเร็จ'), findsOneWidget);
 
     api.result = <dynamic>[];
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(api.calls, 2);
     expect(find.textContaining('ยังไม่มีคอร์ส'), findsOneWidget);

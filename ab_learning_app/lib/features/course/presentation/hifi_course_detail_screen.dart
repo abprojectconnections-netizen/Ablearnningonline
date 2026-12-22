@@ -11,6 +11,8 @@ import '../../../core/widgets/status_pill.dart';
 import '../../catalog/data/catalog_repository.dart';
 import 'course_back_button.dart';
 import 'course_content.dart';
+import '../../../core/widgets/role_scaffold.dart';
+import '../../../data/mock/current_user.dart';
 
 class HifiCourseDetailScreen extends StatefulWidget {
   /// Route parameter: a numeric id loads from the API, anything else (the
@@ -58,10 +60,14 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final courseId = widget.courseId;
-    return Scaffold(
-      body: ResponsiveBuilder(
-        mobile: (_) => _CourseMobile(courseId: courseId, content: content),
-        desktop: (_) => _CourseDesktop(courseId: courseId, content: content),
+    return ResponsiveBuilder(
+      mobile: (_) => Scaffold(
+        body: _CourseMobile(courseId: courseId, content: content),
+      ),
+      desktop: (_) => DesktopShell(
+        role: CurrentUser.role,
+        activeRoute: '/explore',
+        child: _CourseDesktop(courseId: courseId, content: content),
       ),
     );
   }
@@ -191,7 +197,7 @@ class _CourseDesktop extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -256,9 +262,9 @@ class _CourseDesktop extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 32),
+            const SizedBox(width: 24),
             SizedBox(
-              width: 320,
+              width: 300,
               child: SingleChildScrollView(
                 child: _PurchaseCard(courseId: courseId, content: content),
               ),
@@ -319,16 +325,9 @@ class _PurchaseCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
-          // TODO(nav): no Cart screen yet, so "เพิ่มลงตะกร้า" stays inactive.
           AppButton.primary(
             label: 'ซื้อคอร์สนี้เลย',
             onPressed: () => context.push('/checkout/$courseId'),
-            expand: true,
-          ),
-          const SizedBox(height: 8),
-          AppButton.secondary(
-            label: 'เพิ่มลงตะกร้า',
-            onPressed: () {},
             expand: true,
           ),
           const SizedBox(height: 16),
@@ -357,7 +356,7 @@ class _SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 10),
-      child: Text(text, style: AppTypography.base(14, weight: FontWeight.w600)),
+      child: Text(text, style: AppTypography.sectionTitle),
     );
   }
 }

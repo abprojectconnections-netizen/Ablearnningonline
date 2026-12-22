@@ -8,6 +8,10 @@ import '../../../core/theme/typography.dart';
 import '../../../data/mock/mock_repository.dart';
 import '../../../data/mock/models.dart';
 import '../data/quiz_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/hifi_button.dart';
+import '../../../core/widgets/app_progress_bar.dart';
+import '../../../core/widgets/app_card.dart';
 
 /// Screen 14 — Quiz. Single-select MCQ flow with a Previous/Next footer and
 /// Submit on the last question.
@@ -133,27 +137,17 @@ class _QuizScreenState extends State<QuizScreen> {
     if (!_fromApi || (_quiz != null && _loadError == null)) return null;
     final Widget body;
     if (_loadError == QuizLoadError.notFound) {
-      body = Text(
-        'บทเรียนนี้ยังไม่มีแบบทดสอบ',
-        style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-      );
+      body = const AppStateView.empty(
+          message: 'บทเรียนนี้ยังไม่มีแบบทดสอบ', icon: Icons.quiz_outlined);
     } else if (_loadError == QuizLoadError.failed) {
-      body = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'โหลดแบบทดสอบไม่สำเร็จ',
-            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-          ),
-          TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-        ],
-      );
+      body =
+          AppStateView.error(message: 'โหลดแบบทดสอบไม่สำเร็จ', onRetry: _load);
     } else {
-      body = const CircularProgressIndicator();
+      body = const AppStateView.loading();
     }
     return Scaffold(
       appBar: AppBar(title: const Text('แบบทดสอบ')),
-      body: Center(child: body),
+      body: body,
     );
   }
 
@@ -167,126 +161,101 @@ class _QuizScreenState extends State<QuizScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${_index + 1}/${_questions.length}',
-              style: AppTypography.caption
-                  .copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.badge),
-              child: LinearProgressIndicator(
-                value: (_index + 1) / _questions.length,
-                minHeight: 6,
-                backgroundColor: AppColors.cardBorder,
-                valueColor: const AlwaysStoppedAnimation(AppColors.primary),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              width: double.infinity,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: Padding(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
-              child: Text(_current.question, style: AppTypography.h2),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: ListView.separated(
-                itemCount: _current.options.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, i) {
-                  final selected = _selected[_index] == i;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    onTap: () => setState(() => _selected[_index] = i),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary.withValues(alpha: 0.08)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(AppRadius.card),
-                        border: Border.all(
-                            color: selected
-                                ? AppColors.primary
-                                : AppColors.cardBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            color: selected
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: Text(_current.options[i],
-                                  style: AppTypography.body)),
-                        ],
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_index + 1}/${_questions.length}',
+                    style: AppTypography.caption
+                        .copyWith(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 6),
+                  AppProgressBar(value: (_index + 1) / _questions.length),
+                  const SizedBox(height: 24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: Border.all(color: AppColors.cardBorder),
                     ),
-                  );
-                },
-              ),
-            ),
-            Row(
-              children: [
-                if (_index > 0)
+                    child: Text(_current.question,
+                        style: AppTypography.sectionTitle),
+                  ),
+                  const SizedBox(height: 16),
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => setState(() => _index -= 1),
-                      style: OutlinedButton.styleFrom(
-                        side:
-                            const BorderSide(color: AppColors.btnOutlineBorder),
-                        shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.button)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: ListView.separated(
+                      itemCount: _current.options.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, i) {
+                        final selected = _selected[_index] == i;
+                        return AppCard(
+                          color:
+                              selected ? AppColors.primaryTint : Colors.white,
+                          borderColor: selected
+                              ? AppColors.primary
+                              : AppColors.cardBorder,
+                          onTap: () => setState(() => _selected[_index] = i),
+                          child: Row(
+                            children: [
+                              Icon(
+                                selected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                  child: Text(_current.options[i],
+                                      style: AppTypography.body)),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      if (_index > 0)
+                        Expanded(
+                          child: AppButton.secondary(
+                            label: 'ก่อนหน้า',
+                            onPressed: () => setState(() => _index -= 1),
+                            expand: true,
+                          ),
+                        ),
+                      if (_index > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: AppButton.primary(
+                          label: isLastQuestion ? 'ส่งคำตอบ' : 'ถัดไป',
+                          loading: _submitting,
+                          expand: true,
+                          onPressed: _selected[_index] == null || _submitting
+                              ? null
+                              : () {
+                                  if (isLastQuestion) {
+                                    _submit();
+                                  } else {
+                                    setState(() => _index += 1);
+                                  }
+                                },
+                        ),
                       ),
-                      child: const Text('ก่อนหน้า'),
-                    ),
+                    ],
                   ),
-                if (_index > 0) const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _selected[_index] == null || _submitting
-                        ? null
-                        : () {
-                            if (isLastQuestion) {
-                              _submit();
-                            } else {
-                              setState(() => _index += 1);
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.btnPrimaryBg,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.button)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: Text(
-                      isLastQuestion ? 'ส่งคำตอบ' : 'ถัดไป',
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

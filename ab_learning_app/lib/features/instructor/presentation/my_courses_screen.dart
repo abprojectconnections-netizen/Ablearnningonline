@@ -4,8 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
+import '../../../core/widgets/status_labels.dart';
 
 /// Instructor course list backed by the authenticated instructor API.
 class MyCoursesScreen extends ConsumerStatefulWidget {
@@ -17,10 +20,10 @@ class MyCoursesScreen extends ConsumerStatefulWidget {
 
 class _MyCoursesScreenState extends ConsumerState<MyCoursesScreen> {
   static const _tabs = <String, String>{
-    'Published': 'published',
-    'Draft': 'draft',
-    'Pending': 'pending_review',
-    'Rejected': 'rejected',
+    'เผยแพร่แล้ว': 'published',
+    'ฉบับร่าง': 'draft',
+    'รอตรวจ': 'pending_review',
+    'ไม่ผ่าน': 'rejected',
   };
 
   List<Map<String, dynamic>> _courses = [];
@@ -72,110 +75,77 @@ class _MyCoursesScreenState extends ConsumerState<MyCoursesScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: const Text('My Courses'),
-            bottom: const TabBar(
+            bottom: TabBar(
               isScrollable: true,
-              tabs: [
-                Tab(text: 'Published'),
-                Tab(text: 'Draft'),
-                Tab(text: 'Pending'),
-                Tab(text: 'Rejected')
-              ],
+              tabs: [for (final label in _tabs.keys) Tab(text: label)],
             ),
             actions: [
               IconButton(
                   onPressed: _load,
-                  tooltip: 'Refresh',
+                  tooltip: 'รีเฟรช',
                   icon: const Icon(Icons.refresh))
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _createCourse,
             icon: const Icon(Icons.add),
-            label: const Text('Create Course'),
+            label: const Text('สร้างคอร์ส'),
           ),
           body: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const AppStateView.loading()
               : _error != null
-                  ? Center(
-                      child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text('โหลดคอร์สไม่สำเร็จ: $_error',
-                                textAlign: TextAlign.center),
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                                onPressed: _load,
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('ลองอีกครั้ง'))
-                          ])))
+                  ? AppStateView.error(
+                      message: 'โหลดคอร์สไม่สำเร็จ',
+                      onRetry: _load,
+                    )
                   : TabBarView(
                       children: _tabs.entries.map((tab) {
                       final courses = _courses
                           .where((course) => course['status'] == tab.value)
                           .toList();
                       if (courses.isEmpty) {
-                        return Center(
-                            child: Text('No ${tab.key} courses yet',
-                                style: AppTypography.body
-                                    .copyWith(color: AppColors.textSecondary)));
+                        return AppStateView.empty(
+                          message: 'ยังไม่มีคอร์สในสถานะ "${tab.key}"',
+                          icon: Icons.video_library_outlined,
+                        );
                       }
                       return ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                         itemCount: courses.length,
                         itemBuilder: (context, index) {
                           final course = courses[index];
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(AppRadius.card),
+                          return AppCard(
+                            margin: const EdgeInsets.only(bottom: 10),
                             onTap: () => context.push(
                                 '/instructor/course-builder/${course['id']}'),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.card),
-                                  border:
-                                      Border.all(color: AppColors.cardBorder)),
-                              child: Row(children: [
-                                Container(
-                                    width: 56,
-                                    height: 56,
-                                    decoration: BoxDecoration(
-                                        color: AppColors.primary
-                                            .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(
-                                            AppRadius.button)),
-                                    child: const Icon(Icons.menu_book_rounded,
-                                        color: AppColors.primary)),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                    child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
+                            child: Row(children: [
+                              const AppIconBox(Icons.menu_book_outlined,
+                                  size: 48),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    Text(
+                                        '${course['title'] ?? 'ยังไม่มีชื่อคอร์ส'}',
+                                        style: AppTypography.body.copyWith(
+                                            fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                        '${course['category'] ?? '—'} · ${course['lesson_count'] ?? 0} บทเรียน · ${course['student_count'] ?? 0} ผู้เรียน',
+                                        style: AppTypography.caption.copyWith(
+                                            color: AppColors.textSecondary)),
+                                    if (course['rejected_reason'] is String &&
+                                        (course['rejected_reason'] as String)
+                                            .isNotEmpty)
                                       Text(
-                                          '${course['title'] ?? 'Untitled course'}',
-                                          style: AppTypography.body.copyWith(
-                                              fontWeight: FontWeight.w600)),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                          '${course['category'] ?? '—'} · ${course['lesson_count'] ?? 0} lessons · ${course['student_count'] ?? 0} students',
+                                          'เหตุผล: ${course['rejected_reason']}',
                                           style: AppTypography.caption.copyWith(
-                                              color: AppColors.textSecondary)),
-                                      if (course['rejected_reason'] is String &&
-                                          (course['rejected_reason'] as String)
-                                              .isNotEmpty)
-                                        Text(
-                                            'เหตุผล: ${course['rejected_reason']}',
-                                            style: AppTypography.caption
-                                                .copyWith(
-                                                    color: AppColors.warning)),
-                                    ])),
-                                Chip(label: Text(tab.key)),
-                              ]),
-                            ),
+                                              color: AppColors.warning)),
+                                  ])),
+                              courseStatusPill(tab.value),
+                            ]),
                           );
                         },
                       );

@@ -161,7 +161,7 @@ void main() {
     AppDependencies.walletRepository = _FakeWallet(failLoads: 1);
     await _pump(tester);
     expect(find.text('โหลดข้อมูล Wallet ไม่สำเร็จ'), findsOneWidget);
-    await tester.tap(find.text('ลองใหม่'));
+    await tester.tap(find.text('ลองอีกครั้ง'));
     await tester.pumpAndSettle();
     expect(find.text('เติมเงิน (ทดสอบ)'), findsOneWidget);
   });

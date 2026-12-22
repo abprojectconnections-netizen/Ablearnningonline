@@ -19,7 +19,7 @@ void main() {
       final title = 'คอร์ส E2E ${DateTime.now().millisecondsSinceEpoch}';
       await signIn(t, 'instructor@ablearning.co');
 
-      await tapWhenVisible(t, find.text('Course Builder'));
+      await openModule(t, 'Course Builder');
       await waitFor(t, find.text('รายละเอียดคอร์ส'));
       await t.enterText(find.widgetWithText(TextFormField, 'ชื่อคอร์ส'), title);
       await t.enterText(find.widgetWithText(TextFormField, 'คำอธิบายคอร์ส'),
@@ -27,7 +27,7 @@ void main() {
       await tapWhenVisible(t, find.text('บันทึกฉบับร่าง'));
 
       // Saved: the builder opens instead of an error.
-      await waitFor(t, find.text('สถานะ: draft'));
+      await waitFor(t, find.text('ฉบับร่าง'));
       expect(find.textContaining('บันทึกไม่สำเร็จ'), findsNothing);
 
       // The "draft saved" SnackBar sits over the add-section button.
@@ -58,12 +58,12 @@ void main() {
       expect(find.textContaining('บันทึกแบบทดสอบไม่สำเร็จ'), findsNothing);
       await waitForGone(t, find.byType(SnackBar));
 
-      await tapWhenVisible(t, find.text('My Courses'));
-      await tapWhenVisible(t, find.text('Draft'));
+      await openModule(t, 'My Courses');
+      await tapWhenVisible(t, find.text('ฉบับร่าง'));
       await waitFor(t, find.text(title));
 
-      await tapWhenVisible(t, find.text('Revenue'));
-      await waitFor(t, find.text('Payout History'));
+      await openModule(t, 'Revenue');
+      await waitFor(t, find.text('ประวัติการจ่ายเงิน'));
     });
   });
 }

@@ -1,7 +1,10 @@
 import 'package:ab_learning_app/app.dart';
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
+import 'package:ab_learning_app/core/widgets/app_bottom_nav.dart';
+import 'package:ab_learning_app/core/widgets/app_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ab_learning_app/core/navigation/role_menus.dart';
 
 /// Pumps frames until [finder] matches, without waiting for every
 /// animation or request to settle (spinners never settle).
@@ -32,6 +35,30 @@ Future<void> tapWhenVisible(WidgetTester t, Finder finder) async {
   await t.pump();
   await t.tap(finder.first);
   await t.pump(const Duration(milliseconds: 300));
+}
+
+/// Opens a module from the menu: the sidebar on a wide window; on a narrow
+/// one the bottom bar, or its Menu sheet for modules without a tab.
+Future<void> openModule(WidgetTester t, String label) async {
+  Finder within(Type menu, [String? text]) => find.descendant(
+      of: find.byType(menu), matching: find.text(text ?? label));
+  final tab = AppRole.values
+      .expand(bottomTabsFor)
+      .where((i) => i.label == label)
+      .map((i) => i.tabLabel)
+      .firstOrNull;
+  await waitFor(
+    t,
+    find.byWidgetPredicate((w) => w is AppSidebar || w is AppBottomNav),
+  );
+  if (find.byType(AppSidebar).evaluate().isNotEmpty) {
+    await tapWhenVisible(t, within(AppSidebar));
+  } else if (within(AppBottomNav, tab).evaluate().isNotEmpty) {
+    await tapWhenVisible(t, within(AppBottomNav, tab));
+  } else {
+    await tapWhenVisible(t, find.text('Menu'));
+    await tapWhenVisible(t, within(AppMenuEntry));
+  }
 }
 
 /// Starts the app and signs in through the login form with a seeded

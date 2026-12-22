@@ -251,7 +251,7 @@ void main() {
   testWidgets('list error has a working retry', (t) async {
     await _pump(t, _FakeLive(_session(), failLoads: 1), '/live');
     expect(find.text('โหลดรายการไลฟ์ไม่สำเร็จ'), findsOneWidget);
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(find.text('Go concurrency'), findsOneWidget);
   });

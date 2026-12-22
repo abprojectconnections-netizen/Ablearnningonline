@@ -8,6 +8,7 @@ import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../../data/mock/current_user.dart';
 import '../data/jobs_repository.dart';
 import 'jobs_widgets.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// Open jobs (searchable) or the learner's own applications.
 class JobsScreen extends StatefulWidget {
@@ -84,6 +85,7 @@ class _JobsScreenState extends State<JobsScreen> {
     final items = _items;
     return SubPageScaffold(
       title: 'Jobs',
+      activeRoute: '/jobs',
       fallbackRoute: CurrentUser.homeRouteFor(CurrentUser.role),
       children: [
         SegmentedButton<bool>(
@@ -91,6 +93,7 @@ class _JobsScreenState extends State<JobsScreen> {
             ButtonSegment(value: false, label: Text('ตำแหน่งงาน')),
             ButtonSegment(value: true, label: Text('ใบสมัครของฉัน')),
           ],
+          showSelectedIcon: false,
           selected: {_mine},
           onSelectionChanged: (v) => _switch(v.first),
         ),
@@ -107,14 +110,11 @@ class _JobsScreenState extends State<JobsScreen> {
         ],
         const SizedBox(height: 12),
         if (_failed)
-          JobsMessage(text: 'โหลดตำแหน่งงานไม่สำเร็จ', onRetry: _load)
+          AppStateView.error(message: 'โหลดตำแหน่งงานไม่สำเร็จ', onRetry: _load)
         else if (items == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (items.isEmpty)
-          JobsMessage(text: _emptyText)
+          AppStateView.empty(message: _emptyText)
         else
           for (final j in items) ...[
             JobCard(job: j, onTap: () => _open(j)),

@@ -52,81 +52,99 @@ String homeRouteForRole(AppRole role) {
   }
 }
 
-/// One entry in a role's navigation menu. [route] is null for items that
-/// are visible but not wired to a screen yet (rendered disabled, honest
-/// about scope rather than a dead link) — mirrors the `toast('เร็วๆ นี้')`
-/// pattern used for the same items in `02-hifi-mockups.html`.
+/// One entry in a role's menu. The same entry (label, icon, route) is used by
+/// the desktop sidebar, the mobile bottom bar and the mobile menu sheet.
 class RoleNavItem {
-  const RoleNavItem(this.label, this.icon, this.route);
+  const RoleNavItem(this.label, this.icon, this.route, {String? tabLabel})
+      : tabLabel = tabLabel ?? label;
   final String label;
+
+  /// Shorter name for the narrow mobile tabs, when [label] is too long.
+  final String tabLabel;
   final IconData icon;
-  final String? route;
+  final String route;
 }
 
-/// Mobile: 5-item bottom nav, matching §02 of the blueprint overview
-/// exactly. Desktop: full 11-item sidebar, matching LEARNER_SIDEBAR in
-/// 02-hifi-mockups.html.
+/// Learner's mobile tabs, matching the mockup. Modules that are only in
+/// [learnerSidebar] are listed on the Profile tab.
 const List<RoleNavItem> learnerBottomTabs = <RoleNavItem>[
-  RoleNavItem('Home', Icons.home_rounded, '/home'),
+  RoleNavItem('Home', Icons.home_outlined, '/home'),
   RoleNavItem('Explore', Icons.search_rounded, '/explore'),
-  RoleNavItem('Learn', Icons.school_rounded, '/home'),
-  RoleNavItem('Community', Icons.forum_rounded, '/home'),
-  RoleNavItem('Profile', Icons.person_rounded, '/home'),
+  RoleNavItem('Learn', Icons.school_outlined, '/learn'),
+  RoleNavItem('Community', Icons.forum_outlined, '/community'),
+  RoleNavItem('Profile', Icons.person_outline_rounded, '/profile'),
 ];
 
 const List<RoleNavItem> learnerSidebar = <RoleNavItem>[
-  RoleNavItem('Home', Icons.home_rounded, '/home'),
+  RoleNavItem('Home', Icons.home_outlined, '/home'),
   RoleNavItem('Explore', Icons.search_rounded, '/explore'),
-  RoleNavItem('My Learning', Icons.menu_book_rounded, '/learn'),
-  RoleNavItem('Live', Icons.live_tv_rounded, '/live'),
-  RoleNavItem('Community', Icons.forum_rounded, '/community'),
-  RoleNavItem('AI Tutor', Icons.smart_toy_rounded, '/tutor'),
+  RoleNavItem('My Learning', Icons.school_outlined, '/learn'),
+  RoleNavItem('Live', Icons.live_tv_outlined, '/live'),
+  RoleNavItem('Community', Icons.forum_outlined, '/community'),
+  RoleNavItem('AI Tutor', Icons.smart_toy_outlined, '/tutor'),
   RoleNavItem('Career', Icons.trending_up_rounded, '/career'),
-  RoleNavItem('Portfolio', Icons.badge_rounded, '/portfolio'),
-  RoleNavItem('Jobs', Icons.work_rounded, '/jobs'),
-  RoleNavItem('Wallet', Icons.account_balance_wallet_rounded, '/wallet'),
-  RoleNavItem('Settings', Icons.settings_rounded, '/settings'),
+  RoleNavItem('Portfolio', Icons.badge_outlined, '/portfolio'),
+  RoleNavItem('Jobs', Icons.work_outline_rounded, '/jobs'),
+  RoleNavItem('Wallet', Icons.account_balance_wallet_outlined, '/wallet'),
+  RoleNavItem('Settings', Icons.settings_outlined, '/settings'),
 ];
 
-/// Business roles (Instructor / Corp / Employer / Admin) use the SAME
-/// sidebar on desktop and a horizontal chip strip on mobile — matching
-/// `roleChipNavHtml()` / `sidebarHtml()` in 02-hifi-mockups.html exactly,
-/// just as Flutter widgets instead of generated HTML strings.
 const List<RoleNavItem> instructorMenu = <RoleNavItem>[
-  RoleNavItem('Dashboard', Icons.dashboard_rounded, '/instructor'),
-  RoleNavItem('My Courses', Icons.video_library_rounded, '/instructor/courses'),
+  RoleNavItem('Dashboard', Icons.dashboard_outlined, '/instructor'),
   RoleNavItem(
-      'Course Builder', Icons.build_rounded, '/instructor/create-course'),
-  RoleNavItem('Revenue', Icons.payments_rounded, '/instructor/revenue'),
-  RoleNavItem('Go Live', Icons.podcasts_rounded, '/instructor/go-live'),
+      'My Courses', Icons.video_library_outlined, '/instructor/courses'),
+  RoleNavItem(
+      'Course Builder', Icons.build_outlined, '/instructor/create-course',
+      tabLabel: 'Builder'),
+  RoleNavItem('Revenue', Icons.payments_outlined, '/instructor/revenue'),
+  RoleNavItem('Go Live', Icons.podcasts_outlined, '/instructor/go-live'),
+  RoleNavItem('Analytics', Icons.insights_outlined, '/instructor/analytics'),
 ];
 
 const List<RoleNavItem> corporateMenu = <RoleNavItem>[
-  RoleNavItem('Dashboard', Icons.dashboard_rounded, '/corporate'),
-  RoleNavItem('Employees', Icons.groups_rounded, '/corporate/employees'),
+  RoleNavItem('Dashboard', Icons.dashboard_outlined, '/corporate'),
+  RoleNavItem('Employees', Icons.groups_outlined, '/corporate/employees'),
   RoleNavItem(
-      'Learning Paths', Icons.route_rounded, '/corporate/learning-paths'),
-  RoleNavItem('Reports', Icons.bar_chart_rounded, '/corporate/reports'),
+      'Learning Paths', Icons.route_outlined, '/corporate/learning-paths',
+      tabLabel: 'Paths'),
+  RoleNavItem('Reports', Icons.bar_chart_outlined, '/corporate/reports'),
 ];
 
 const List<RoleNavItem> employerMenu = <RoleNavItem>[
-  RoleNavItem('Dashboard', Icons.dashboard_rounded, '/employer'),
-  RoleNavItem('Jobs', Icons.work_rounded, '/employer/jobs'),
+  RoleNavItem('Dashboard', Icons.dashboard_outlined, '/employer'),
+  RoleNavItem('Jobs', Icons.work_outline_rounded, '/employer/jobs'),
   RoleNavItem(
-      'Applications', Icons.description_rounded, '/employer/applications'),
-  RoleNavItem('Talent Search', Icons.person_search_rounded, '/employer/talent'),
+      'Applications', Icons.description_outlined, '/employer/applications'),
+  RoleNavItem('Talent Search', Icons.person_search_outlined, '/employer/talent',
+      tabLabel: 'Talent'),
 ];
 
 const List<RoleNavItem> adminMenu = <RoleNavItem>[
-  RoleNavItem('Dashboard', Icons.dashboard_rounded, '/admin'),
-  RoleNavItem('Users', Icons.people_alt_rounded, '/admin/users'),
+  RoleNavItem('Dashboard', Icons.dashboard_outlined, '/admin'),
+  RoleNavItem('Users', Icons.people_alt_outlined, '/admin/users'),
   RoleNavItem(
-      'Course Moderation', Icons.fact_check_rounded, '/admin/moderation'),
-  RoleNavItem('Payments', Icons.credit_card_rounded, '/admin/payments'),
-  RoleNavItem('Settings', Icons.settings_rounded, '/admin/settings'),
-  RoleNavItem('Payouts', Icons.payments_rounded, '/admin/payouts'),
-  RoleNavItem('Audit Log', Icons.history_rounded, '/admin/audit'),
+      'Course Moderation', Icons.fact_check_outlined, '/admin/moderation',
+      tabLabel: 'Moderation'),
+  RoleNavItem('Payments', Icons.credit_card_outlined, '/admin/payments'),
+  RoleNavItem('Payouts', Icons.payments_outlined, '/admin/payouts'),
+  RoleNavItem('Audit Log', Icons.history_outlined, '/admin/audit'),
+  RoleNavItem('Settings', Icons.settings_outlined, '/admin/settings'),
 ];
+
+/// Last mobile tab of the business roles: opens the rest of the menu and the
+/// account. It has no page of its own.
+const RoleNavItem menuTab = RoleNavItem('Menu', Icons.menu_rounded, '');
+
+const int _directTabs = 4;
+
+/// Five mobile tabs for every role, so the bar looks the same everywhere.
+List<RoleNavItem> bottomTabsFor(AppRole role) => role == AppRole.learner
+    ? learnerBottomTabs
+    : [...sidebarFor(role).take(_directTabs), menuTab];
+
+/// Entries of the mobile menu sheet: those without a tab of their own.
+List<RoleNavItem> menuSheetItemsFor(AppRole role) =>
+    sidebarFor(role).skip(_directTabs).toList();
 
 List<RoleNavItem> sidebarFor(AppRole role) {
   switch (role) {

@@ -5,6 +5,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_card.dart';
 import '../data/live_repository.dart';
+import '../../../core/theme/radius.dart';
 
 /// Thai message for a refused or failed live request.
 String liveErrorText(Object error) {
@@ -44,7 +45,7 @@ class LiveSessionCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               gradient: AppGradients.live,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.button),
             ),
             child: const Icon(Icons.live_tv_rounded, color: Colors.white),
           ),
@@ -121,31 +122,6 @@ class LiveLink extends StatelessWidget {
               );
             },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class LiveStateMessage extends StatelessWidget {
-  const LiveStateMessage({required this.text, this.onRetry, super.key});
-
-  final String text;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Column(
-        children: [
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: AppTypography.base(13, color: AppColors.textSecondary),
-          ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('ลองใหม่')),
         ],
       ),
     );

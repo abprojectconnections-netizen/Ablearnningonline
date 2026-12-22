@@ -22,28 +22,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _switchRow(
       String label, String hint, bool value, ValueChanged<bool> onChanged) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: AppTypography.base(13, weight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(
-                hint,
-                style: AppTypography.base(11, color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
-        Switch(
-          value: value,
-          activeThumbColor: AppColors.primary,
-          onChanged: onChanged,
-        ),
-      ],
+    return SwitchListTile(
+      title: Text(label),
+      subtitle: Text(hint),
+      value: value,
+      onChanged: onChanged,
     );
   }
 
@@ -51,26 +34,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return SubPageScaffold(
       title: 'Settings',
+      activeRoute: '/settings',
       children: [
         const SectionLabel('การแจ้งเตือน'),
-        AppCard(
+        AppCard.list(
           child: Column(
             children: [
               _switchRow('Push notification', 'เตือนบทเรียนและไลฟ์สด', _push,
                   (v) => setState(() => _push = v)),
-              const Divider(height: 20),
+              const Divider(height: 1),
               _switchRow('อีเมลสรุปรายสัปดาห์', 'ความคืบหน้าและคอร์สแนะนำ',
                   _email, (v) => setState(() => _email = v)),
             ],
           ),
         ),
         const SectionLabel('การเรียน'),
-        AppCard(
+        AppCard.list(
           child: Column(
             children: [
               _switchRow('เล่นบทถัดไปอัตโนมัติ', 'ต่อวิดีโอเมื่อจบบทเรียน',
                   _autoplay, (v) => setState(() => _autoplay = v)),
-              const Divider(height: 20),
+              const Divider(height: 1),
               _switchRow('ดาวน์โหลดผ่าน Wi-Fi เท่านั้น', 'ประหยัดแพ็กเกจเน็ต',
                   _wifiOnly, (v) => setState(() => _wifiOnly = v)),
             ],

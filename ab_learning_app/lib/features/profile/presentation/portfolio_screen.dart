@@ -8,6 +8,8 @@ import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../portfolio/data/portfolio_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/theme/button_styles.dart';
 
 String _errorText(Object e) {
   final status = e is PortfolioException ? e.status : 0;
@@ -81,7 +83,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('ยกเลิก'),
           ),
-          TextButton(
+          FilledButton(
+            style: AppButtonStyles.danger(),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('ลบ'),
           ),
@@ -112,24 +115,21 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   }
 
   Widget _openToWork(PortfolioData data) {
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Material(
-        type: MaterialType.transparency,
-        child: SwitchListTile(
-          key: const ValueKey('open-to-work'),
-          title: Text(
-            'เปิดรับงาน (Open to work)',
-            style: AppTypography.base(14, weight: FontWeight.w700),
-          ),
-          subtitle: Text(
-            'ให้บริษัทค้นหาโปรไฟล์ของคุณได้ บริษัทเห็นชื่อ หัวข้อ และผลงาน '
-            'แต่ไม่เห็นอีเมล',
-            style: AppTypography.base(12, color: AppColors.textSecondary),
-          ),
-          value: data.openToWork,
-          onChanged: (on) => _setOpenToWork(data, on),
+    return AppCard.list(
+      margin: EdgeInsets.zero,
+      child: SwitchListTile(
+        key: const ValueKey('open-to-work'),
+        title: Text(
+          'เปิดรับงาน (Open to work)',
+          style: AppTypography.base(14, weight: FontWeight.w700),
         ),
+        subtitle: Text(
+          'ให้บริษัทค้นหาโปรไฟล์ของคุณได้ บริษัทเห็นชื่อ หัวข้อ และผลงาน '
+          'แต่ไม่เห็นอีเมล',
+          style: AppTypography.base(12, color: AppColors.textSecondary),
+        ),
+        value: data.openToWork,
+        onChanged: (on) => _setOpenToWork(data, on),
       ),
     );
   }
@@ -225,23 +225,18 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Widget build(BuildContext context) {
     final data = _data;
     final editable = !_repo.bundledOnly;
-    final secondary = AppTypography.base(13, color: AppColors.textSecondary);
     return SubPageScaffold(
       title: 'Portfolio',
+      activeRoute: '/portfolio',
       children: [
         const SizedBox(height: 8),
         if (data == null && _failed)
-          Column(
-            children: [
-              Text('โหลด Portfolio ไม่สำเร็จ', style: secondary),
-              TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-            ],
+          AppStateView.error(
+            message: 'โหลด Portfolio ไม่สำเร็จ',
+            onRetry: _load,
           )
         else if (data == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else ...[
           if (editable || data.headline.isNotEmpty) ...[
             _header(data, editable),
@@ -253,6 +248,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           ],
           if (editable) ...[
             AppButton.secondary(
+              icon: Icons.add,
               label: 'เพิ่มผลงาน',
               onPressed: () => _editProject(),
               expand: true,
@@ -260,14 +256,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             const SizedBox(height: 12),
           ],
           if (data.projects.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'ยังไม่มีผลงาน เพิ่มโปรเจกต์แรกเพื่อให้ผู้ว่าจ้างเห็น',
-                textAlign: TextAlign.center,
-                style: secondary,
-              ),
-            )
+            const AppStateView.empty(
+                message: 'ยังไม่มีผลงาน เพิ่มโปรเจกต์แรกเพื่อให้ผู้ว่าจ้างเห็น')
           else
             for (final p in data.projects) ...[
               _project(p, editable),
@@ -461,7 +451,7 @@ List<Widget> _dialogActions(
       onPressed: saving ? null : () => Navigator.of(context).pop(),
       child: const Text('ยกเลิก'),
     ),
-    TextButton(
+    FilledButton(
       onPressed: saving ? null : onSave,
       child: const Text('บันทึก'),
     ),

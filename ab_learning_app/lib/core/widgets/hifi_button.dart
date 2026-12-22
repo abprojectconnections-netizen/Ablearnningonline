@@ -1,158 +1,129 @@
 import 'package:flutter/material.dart';
 
+import '../theme/button_styles.dart';
 import '../theme/colors.dart';
-import '../theme/radius.dart';
-import '../theme/typography.dart';
 
-enum _AppButtonKind { primary, secondary, ghost, inverse }
+enum _AppButtonKind { primary, danger, secondary, ghost, inverse }
 
-/// Buttons from the mockup: `.btn-p`, `.btn-s`, `.btn-g` and the white
-/// "on gradient" button used inside hero cards.
+/// The app's button. Styles live in [AppButtonStyles]; a screen only picks
+/// the kind that fits the action.
 class AppButton extends StatelessWidget {
+  /// Main action of a page or dialog.
   const AppButton.primary({
     super.key,
     required this.label,
     required this.onPressed,
+    this.icon,
     this.expand = false,
     this.loading = false,
-    this.fontSize = 13,
-  })  : _kind = _AppButtonKind.primary,
-        _padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 11);
+  }) : _kind = _AppButtonKind.primary;
 
+  /// Main action that deletes something or cannot be undone.
+  const AppButton.danger({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.expand = false,
+    this.loading = false,
+  }) : _kind = _AppButtonKind.danger;
+
+  /// Other actions next to the main one.
   const AppButton.secondary({
     super.key,
     required this.label,
     required this.onPressed,
+    this.icon,
     this.expand = false,
     this.loading = false,
-    this.fontSize = 13,
-  })  : _kind = _AppButtonKind.secondary,
-        _padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 11);
+  }) : _kind = _AppButtonKind.secondary;
 
+  /// Low-emphasis action with a neutral border.
   const AppButton.ghost({
     super.key,
     required this.label,
     required this.onPressed,
+    this.icon,
     this.expand = false,
     this.loading = false,
-    this.fontSize = 12,
-  })  : _kind = _AppButtonKind.ghost,
-        _padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 9);
+  }) : _kind = _AppButtonKind.ghost;
 
   /// White button with primary text, for use on gradient cards.
   const AppButton.inverse({
     super.key,
     required this.label,
     required this.onPressed,
+    this.icon,
     this.expand = false,
     this.loading = false,
-    this.fontSize = 12,
-    EdgeInsets padding =
-        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-  })  : _kind = _AppButtonKind.inverse,
-        _padding = padding;
+  }) : _kind = _AppButtonKind.inverse;
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
   final bool expand;
   final bool loading;
-  final double fontSize;
   final _AppButtonKind _kind;
-  final EdgeInsets _padding;
+
+  bool get _filled =>
+      _kind == _AppButtonKind.primary || _kind == _AppButtonKind.danger;
+
+  Widget _content() {
+    if (loading) {
+      return SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: _filled ? Colors.white : AppColors.primary,
+        ),
+      );
+    }
+    final text = Text(label, textAlign: TextAlign.center);
+    if (icon == null) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon),
+        const SizedBox(width: 8),
+        Flexible(child: text),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.button),
-    );
-    final textStyle = AppTypography.base(
-      fontSize,
-      weight: _kind == _AppButtonKind.ghost ? FontWeight.w400 : FontWeight.w600,
-      height: 1.2,
-    );
-    final VoidCallback? effectiveOnPressed = loading ? null : onPressed;
-
-    final Color spinnerColor =
-        _kind == _AppButtonKind.primary ? Colors.white : AppColors.primary;
-    final Widget child = loading
-        ? SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: spinnerColor,
-            ),
-          )
-        : Text(label, textAlign: TextAlign.center);
-
-    final Widget button;
-    switch (_kind) {
-      case _AppButtonKind.primary:
-        button = ElevatedButton(
-          onPressed: effectiveOnPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.btnPrimaryBg,
-            foregroundColor: Colors.white,
-            // While loading keep the full-strength colour; a null onPressed
-            // without loading means "disabled" and is dimmed.
-            disabledBackgroundColor:
-                loading ? AppColors.btnPrimaryBg : AppColors.primaryDisabled,
-            disabledForegroundColor: Colors.white,
-            elevation: 0,
-            padding: _padding,
-            minimumSize: Size.zero,
-            shape: shape,
-            textStyle: textStyle,
-          ),
+    final onTap = loading ? null : onPressed;
+    final child = _content();
+    final Widget button = switch (_kind) {
+      // While loading the button keeps its full-strength colour; disabled
+      // without loading is dimmed.
+      _AppButtonKind.primary => ElevatedButton(
+          onPressed: onTap,
+          style: AppButtonStyles.primary(loading: loading),
           child: child,
-        );
-        break;
-      case _AppButtonKind.inverse:
-        button = ElevatedButton(
-          onPressed: effectiveOnPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.primary,
-            elevation: 0,
-            padding: _padding,
-            minimumSize: Size.zero,
-            shape: shape,
-            textStyle: textStyle,
-          ),
+        ),
+      _AppButtonKind.danger => ElevatedButton(
+          onPressed: onTap,
+          style: AppButtonStyles.danger(),
           child: child,
-        );
-        break;
-      case _AppButtonKind.secondary:
-        button = OutlinedButton(
-          onPressed: effectiveOnPressed,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.primary,
-            side: const BorderSide(color: AppColors.btnOutlineBorder),
-            padding: _padding,
-            minimumSize: Size.zero,
-            shape: shape,
-            textStyle: textStyle,
-          ),
+        ),
+      _AppButtonKind.inverse => ElevatedButton(
+          onPressed: onTap,
+          style: AppButtonStyles.inverse(),
           child: child,
-        );
-        break;
-      case _AppButtonKind.ghost:
-        button = OutlinedButton(
-          onPressed: effectiveOnPressed,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textSecondary,
-            side: const BorderSide(color: AppColors.border),
-            padding: _padding,
-            minimumSize: Size.zero,
-            shape: shape,
-            textStyle: textStyle,
-          ),
+        ),
+      _AppButtonKind.secondary => OutlinedButton(
+          onPressed: onTap,
+          style: AppButtonStyles.secondary(),
           child: child,
-        );
-        break;
-    }
-
+        ),
+      _AppButtonKind.ghost => OutlinedButton(
+          onPressed: onTap,
+          style: AppButtonStyles.ghost(),
+          child: child,
+        ),
+    };
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
 }

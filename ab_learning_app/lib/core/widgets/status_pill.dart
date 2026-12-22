@@ -4,7 +4,7 @@ import '../theme/colors.dart';
 import '../theme/radius.dart';
 import '../theme/typography.dart';
 
-enum StatusPillVariant { success, warn, error, live }
+enum StatusPillVariant { success, warn, error, live, neutral }
 
 /// `.pill` variants from the mockup.
 class StatusPill extends StatelessWidget {
@@ -37,6 +37,10 @@ class StatusPill extends StatelessWidget {
       case StatusPillVariant.live:
         bg = AppColors.pillLiveBg;
         fg = AppColors.pillLiveFg;
+        break;
+      case StatusPillVariant.neutral:
+        bg = AppColors.chipBg;
+        fg = AppColors.textSecondary;
         break;
     }
     return Container(

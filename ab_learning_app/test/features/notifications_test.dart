@@ -183,7 +183,7 @@ void main() {
       await _pump(tester);
 
       expect(find.text('โหลดการแจ้งเตือนไม่สำเร็จ'), findsOneWidget);
-      await tester.tap(find.text('ลองใหม่'));
+      await tester.tap(find.text('ลองอีกครั้ง'));
       await tester.pumpAndSettle();
 
       expect(find.text('ชำระเงินสำเร็จ'), findsOneWidget);

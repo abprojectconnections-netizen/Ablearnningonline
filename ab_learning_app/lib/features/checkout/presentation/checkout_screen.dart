@@ -51,6 +51,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_paid) {
       return SubPageScaffold(
         title: 'ชำระเงิน',
+        activeRoute: '/explore',
         fallbackRoute: '/home',
         children: [
           const SizedBox(height: 40),
@@ -79,6 +80,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return SubPageScaffold(
       title: 'ชำระเงิน',
+      activeRoute: '/explore',
       fallbackRoute: '/course/${widget.courseId}',
       bottom: Container(
         decoration: const BoxDecoration(

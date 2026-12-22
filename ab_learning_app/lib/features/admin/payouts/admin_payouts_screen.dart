@@ -5,6 +5,9 @@ import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import 'payouts_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/status_pill.dart';
 
 String _date(DateTime d) {
   String two(int v) => v.toString().padLeft(2, '0');
@@ -79,7 +82,7 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('ยกเลิก'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop('ok'),
             child: const Text('ยืนยัน'),
           ),
@@ -152,7 +155,7 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
     final detail = 'รวม ${formatBahtExact(p.gross)} · '
         'หักแพลตฟอร์ม ${formatBahtExact(p.platformFee)}'
         '${p.adjustment > 0 ? ' · หักคืน (คืนเงินหลังรอบก่อน) ${formatBahtExact(p.adjustment)}' : ''}';
-    return Card(
+    return AppCard.list(
       child: ListTile(
         title: Text('${p.instructorName} · ${formatBahtExact(p.net)}'),
         subtitle: Text(
@@ -162,7 +165,12 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
         ),
         isThreeLine: true,
         trailing: p.isPaid || _repo.bundledOnly
-            ? Text(p.isPaid ? 'โอนแล้ว' : 'รอโอน')
+            ? StatusPill(
+                label: p.isPaid ? 'โอนแล้ว' : 'รอโอน',
+                variant: p.isPaid
+                    ? StatusPillVariant.success
+                    : StatusPillVariant.warn,
+              )
             : TextButton(
                 key: ValueKey('pay-${p.id}'),
                 onPressed: () => _markPaid(p),
@@ -177,16 +185,15 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
     final items = _items;
     final Widget list;
     if (items == null && _failed) {
-      list = Column(
-        children: [
-          const Text('โหลดรายการไม่สำเร็จ'),
-          TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-        ],
+      list = AppStateView.error(
+        message: 'โหลดรายการไม่สำเร็จ',
+        onRetry: _load,
       );
     } else if (items == null) {
-      list = const Center(child: CircularProgressIndicator());
+      list = const AppStateView.loading();
     } else if (items.isEmpty) {
-      list = const Center(child: Text('ไม่มีรายการ'));
+      list = const AppStateView.empty(
+          message: 'ไม่มีรายการ', icon: Icons.payments_outlined);
     } else {
       list = Column(children: [for (final p in items) _tile(p)]);
     }

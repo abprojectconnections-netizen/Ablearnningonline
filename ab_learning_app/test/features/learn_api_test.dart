@@ -184,7 +184,7 @@ void main() {
     AppDependencies.learnRepository = _FakeLearn(_two, failLoads: 1);
     await _pump(t);
     expect(find.text('โหลดคอร์สของคุณไม่สำเร็จ'), findsOneWidget);
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(find.text('Go เบื้องต้น'), findsOneWidget);
   });

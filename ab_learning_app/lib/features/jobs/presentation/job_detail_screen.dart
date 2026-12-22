@@ -9,6 +9,7 @@ import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../data/jobs_repository.dart';
 import 'jobs_widgets.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// One job: details, the learner's skill match, and Apply with portfolio.
 class JobDetailScreen extends StatefulWidget {
@@ -75,12 +76,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   Widget _placeholder() {
     if (_failed) {
-      return JobsMessage(text: 'โหลดตำแหน่งงานไม่สำเร็จ', onRetry: _load);
+      return AppStateView.error(
+          message: 'โหลดตำแหน่งงานไม่สำเร็จ', onRetry: _load);
     }
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 40),
-      child: Center(child: CircularProgressIndicator()),
-    );
+    return const AppStateView.loading();
   }
 
   List<Widget> _section(String title, String body) {
@@ -96,6 +95,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final job = _job;
     return SubPageScaffold(
       title: job?.title ?? 'Job',
+      activeRoute: '/jobs',
       fallbackRoute: '/jobs',
       children: [
         if (job == null)

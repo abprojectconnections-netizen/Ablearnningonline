@@ -263,24 +263,20 @@ class AppRouter {
         GoRoute(
             path: '/instructor',
             builder: (context, state) => _rolePage(AppRole.instructor,
-                '/instructor', 'Dashboard', const InstructorDashboardScreen())),
+                '/instructor', const InstructorDashboardScreen())),
         GoRoute(
             path: '/instructor/courses',
             builder: (context, state) => _rolePage(AppRole.instructor,
-                '/instructor/courses', 'My Courses', const MyCoursesScreen())),
+                '/instructor/courses', const MyCoursesScreen())),
         GoRoute(
             path: '/instructor/revenue',
-            builder: (context, state) => _rolePage(
-                AppRole.instructor,
-                '/instructor/revenue',
-                'Revenue',
-                const InstructorRevenueScreen())),
+            builder: (context, state) => _rolePage(AppRole.instructor,
+                '/instructor/revenue', const InstructorRevenueScreen())),
         GoRoute(
           path: '/instructor/create-course',
           builder: (context, state) => _rolePage(
               AppRole.instructor,
               '/instructor/create-course',
-              'Course Builder',
               const InstructorCreateCourseScreen()),
         ),
         GoRoute(
@@ -288,126 +284,108 @@ class AppRouter {
           builder: (context, state) {
             final courseId =
                 int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
-            return _rolePage(
-                AppRole.instructor,
-                state.location,
-                'Course Builder',
+            return _rolePage(AppRole.instructor, '/instructor/courses',
                 InstructorCourseBuilderScreen(courseId: courseId));
           },
         ),
         GoRoute(
           path: '/instructor/go-live',
           builder: (context, state) => _rolePage(AppRole.instructor,
-              '/instructor/go-live', 'Go Live', const InstructorLiveScreen()),
+              '/instructor/go-live', const InstructorLiveScreen()),
         ),
         GoRoute(
             path: '/instructor/analytics',
-            builder: (context, state) => _rolePage(
-                AppRole.instructor,
-                '/instructor/analytics',
-                'Analytics',
-                const InstructorAnalyticsScreen())),
+            builder: (context, state) => _rolePage(AppRole.instructor,
+                '/instructor/analytics', const InstructorAnalyticsScreen())),
 
         // --- Corporate (Phase 2: RBAC + Role Shell) -------------------------
         GoRoute(
             path: '/corporate',
             builder: (context, state) => _rolePage(AppRole.corpAdmin,
-                '/corporate', 'Dashboard', const CorporateDashboardScreen())),
+                '/corporate', const CorporateDashboardScreen())),
         GoRoute(
           path: '/corporate/employees',
-          builder: (context, state) => _rolePage(
-              AppRole.corpAdmin,
-              '/corporate/employees',
-              'Employees',
-              const CorporateEmployeesScreen()),
+          builder: (context, state) => _rolePage(AppRole.corpAdmin,
+              '/corporate/employees', const CorporateEmployeesScreen()),
         ),
         GoRoute(
           path: '/corporate/learning-paths',
           builder: (context, state) => _rolePage(
               AppRole.corpAdmin,
               '/corporate/learning-paths',
-              'Learning Paths',
               const CorporateLearningPathsScreen()),
           routes: [
             GoRoute(
               path: ':id',
-              builder: (context, state) => CorporatePathScreen(
-                pathId: int.tryParse(state.pathParameters['id']!) ?? 0,
-                title: state.extra as String? ?? 'Learning Path',
-                canAssign: CurrentUser.role == AppRole.corpAdmin,
+              builder: (context, state) => _rolePage(
+                AppRole.corpAdmin,
+                '/corporate/learning-paths',
+                CorporatePathScreen(
+                  pathId: int.tryParse(state.pathParameters['id']!) ?? 0,
+                  title: state.extra as String? ?? 'Learning Path',
+                  canAssign: CurrentUser.role == AppRole.corpAdmin,
+                ),
               ),
             ),
           ],
         ),
         GoRoute(
             path: '/corporate/reports',
-            builder: (context, state) => _rolePage(
-                AppRole.corpAdmin,
-                '/corporate/reports',
-                'Reports',
-                const CorporateReportsScreen())),
+            builder: (context, state) => _rolePage(AppRole.corpAdmin,
+                '/corporate/reports', const CorporateReportsScreen())),
 
         // --- Employer (Phase 2: RBAC + Role Shell) --------------------------
         GoRoute(
             path: '/employer',
             builder: (context, state) => _rolePage(AppRole.employer,
-                '/employer', 'Dashboard', const EmployerDashboardScreen())),
+                '/employer', const EmployerDashboardScreen())),
         GoRoute(
             path: '/employer/jobs',
             builder: (context, state) => _rolePage(AppRole.employer,
-                '/employer/jobs', 'Jobs', const EmployerJobsScreen())),
+                '/employer/jobs', const EmployerJobsScreen())),
         GoRoute(
             path: '/employer/applications',
-            builder: (context, state) => _rolePage(
-                AppRole.employer,
-                '/employer/applications',
-                'Applications',
-                const EmployerApplicationsScreen())),
+            builder: (context, state) => _rolePage(AppRole.employer,
+                '/employer/applications', const EmployerApplicationsScreen())),
         GoRoute(
             path: '/employer/talent',
-            builder: (context, state) => _rolePage(
-                AppRole.employer,
-                '/employer/talent',
-                'Talent Search',
-                const EmployerTalentScreen())),
+            builder: (context, state) => _rolePage(AppRole.employer,
+                '/employer/talent', const EmployerTalentScreen())),
 
         // --- Admin (Phase 2: RBAC + Role Shell) -----------------------------
         GoRoute(
             path: '/admin',
-            builder: (context, state) => _rolePage(AppRole.admin, '/admin',
-                'Dashboard', const AdminDashboardScreen())),
+            builder: (context, state) => _rolePage(
+                AppRole.admin, '/admin', const AdminDashboardScreen())),
         GoRoute(
           path: '/admin/users',
           builder: (context, state) => _rolePage(
-              AppRole.admin, '/admin/users', 'Users', const AdminUsersScreen()),
+              AppRole.admin, '/admin/users', const AdminUsersScreen()),
         ),
         GoRoute(
           path: '/admin/moderation',
-          builder: (context, state) => _rolePage(
-              AppRole.admin,
-              '/admin/moderation',
-              'Course Moderation',
-              const AdminModerationScreen()),
+          builder: (context, state) => _rolePage(AppRole.admin,
+              '/admin/moderation', const AdminModerationScreen()),
         ),
         GoRoute(
           path: '/admin/payments',
-          builder: (context, state) => _rolePage(AppRole.admin,
-              '/admin/payments', 'Payments', const AdminPaymentsScreen()),
+          builder: (context, state) => _rolePage(
+              AppRole.admin, '/admin/payments', const AdminPaymentsScreen()),
         ),
         GoRoute(
           path: '/admin/settings',
-          builder: (context, state) => _rolePage(AppRole.admin,
-              '/admin/settings', 'Settings', const AdminSettingsScreen()),
+          builder: (context, state) => _rolePage(
+              AppRole.admin, '/admin/settings', const AdminSettingsScreen()),
         ),
         GoRoute(
           path: '/admin/payouts',
-          builder: (context, state) => _rolePage(AppRole.admin,
-              '/admin/payouts', 'Payouts', const AdminPayoutsScreen()),
+          builder: (context, state) => _rolePage(
+              AppRole.admin, '/admin/payouts', const AdminPayoutsScreen()),
         ),
         GoRoute(
           path: '/admin/audit',
-          builder: (context, state) => _rolePage(AppRole.admin, '/admin/audit',
-              'Audit Log', const AdminAuditLogScreen()),
+          builder: (context, state) => _rolePage(
+              AppRole.admin, '/admin/audit', const AdminAuditLogScreen()),
         ),
       ],
     );
@@ -463,11 +441,10 @@ String _rolePrefixForRole(AppRole role) {
   }
 }
 
-Widget _rolePage(AppRole role, String route, String title, Widget child) {
+Widget _rolePage(AppRole role, String route, Widget child) {
   final actualRole =
       role == AppRole.corpAdmin && CurrentUser.role == AppRole.corpManager
           ? AppRole.corpManager
           : role;
-  return RoleScaffold(
-      role: actualRole, activeRoute: route, title: title, child: child);
+  return RoleScaffold(role: actualRole, activeRoute: route, child: child);
 }

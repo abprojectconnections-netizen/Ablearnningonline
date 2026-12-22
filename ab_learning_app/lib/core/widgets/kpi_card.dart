@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../data/mock/models.dart';
 import '../theme/colors.dart';
-import '../theme/radius.dart';
 import '../theme/typography.dart';
+import 'app_card.dart';
+import 'responsive.dart';
 
-/// Horizontal-scroll KPI card used on Instructor / Corporate / Employer /
-/// Admin dashboards (screens 31, 36, 39, 40).
+/// Label + large value, with an optional trend. The one figure card of every
+/// dashboard and of the profile.
 class KpiCard extends StatelessWidget {
   final KpiStat stat;
 
@@ -13,24 +14,20 @@ class KpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 140,
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
+    final delta = stat.deltaLabel;
+    final deltaColor =
+        stat.deltaIsPositive ? AppColors.success : AppColors.error;
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             stat.label,
-            style:
-                AppTypography.caption.copyWith(color: AppColors.textSecondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.base(12, color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           // Long amounts shrink to stay on one line instead of overflowing.
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -38,10 +35,10 @@ class KpiCard extends StatelessWidget {
             child: Text(
               stat.value,
               maxLines: 1,
-              style: AppTypography.h1.copyWith(fontSize: 20),
+              style: AppTypography.base(22, weight: FontWeight.w700),
             ),
           ),
-          if (stat.deltaLabel != null) ...[
+          if (delta != null) ...[
             const SizedBox(height: 4),
             Row(
               children: [
@@ -50,19 +47,10 @@ class KpiCard extends StatelessWidget {
                       ? Icons.trending_up
                       : Icons.trending_down,
                   size: 14,
-                  color: stat.deltaIsPositive
-                      ? AppColors.success
-                      : AppColors.error,
+                  color: deltaColor,
                 ),
                 const SizedBox(width: 2),
-                Text(
-                  stat.deltaLabel!,
-                  style: AppTypography.micro.copyWith(
-                    color: stat.deltaIsPositive
-                        ? AppColors.success
-                        : AppColors.error,
-                  ),
-                ),
+                Text(delta, style: AppTypography.base(11, color: deltaColor)),
               ],
             ),
           ],
@@ -72,20 +60,26 @@ class KpiCard extends StatelessWidget {
   }
 }
 
-/// Horizontal-scroll row of [KpiCard]s.
+/// [KpiCard]s in equal columns: two per row on phones, one row on desktop.
 class KpiRow extends StatelessWidget {
   final List<KpiStat> stats;
 
   const KpiRow({super.key, required this.stats});
 
+  static const _minWidth = 130.0;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 104,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: stats.map((s) => KpiCard(stat: s)).toList(),
-      ),
+    if (stats.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fit = (constraints.maxWidth / _minWidth).floor();
+        return CardGrid(
+          columns: fit.clamp(2, stats.length < 2 ? 2 : stats.length),
+          spacing: 10,
+          children: [for (final s in stats) KpiCard(stat: s)],
+        );
+      },
     );
   }
 }

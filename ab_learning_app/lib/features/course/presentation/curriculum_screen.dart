@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_dependencies.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../../../data/mock/mock_repository.dart';
 import '../../../data/mock/models.dart';
 import '../../catalog/data/catalog_models.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_progress_bar.dart';
+import '../../../core/widgets/sub_page_scaffold.dart';
 
 /// A course's sections and lessons. Numeric ids are real courses and load
 /// from the API (`/courses/:id` and `/courses/:id/curriculum`); text ids
@@ -24,31 +27,21 @@ class CurriculumScreen extends StatelessWidget {
     final course = MockRepository.courseById(courseId);
     final sections = MockRepository.curriculumFor(courseId);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(course.title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.badge),
-            child: LinearProgressIndicator(
-              value: course.progress,
-              minHeight: 8,
-              backgroundColor: AppColors.cardBorder,
-              valueColor: const AlwaysStoppedAnimation(AppColors.primary),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${course.completedLessons}/${course.totalLessons} lessons completed',
-            style:
-                AppTypography.caption.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          for (final section in sections)
-            _SectionAccordion(courseId: courseId, section: section),
-        ],
-      ),
+    return SubPageScaffold(
+      title: course.title,
+      activeRoute: '/learn',
+      fallbackRoute: '/learn',
+      children: [
+        AppProgressBar(value: course.progress),
+        const SizedBox(height: 6),
+        Text(
+          '${course.completedLessons}/${course.totalLessons} บทเรียนที่เรียนจบ',
+          style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 16),
+        for (final section in sections)
+          _SectionAccordion(courseId: courseId, section: section),
+      ],
     );
   }
 }
@@ -101,22 +94,15 @@ class _ApiCurriculumState extends State<_ApiCurriculum> {
     final sections = _sections;
     final Widget body;
     if (sections == null && _failed) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('โหลดบทเรียนไม่สำเร็จ'),
-            TextButton(onPressed: _load, child: const Text('ลองใหม่')),
-          ],
-        ),
-      );
+      body =
+          AppStateView.error(message: 'โหลดบทเรียนไม่สำเร็จ', onRetry: _load);
     } else if (sections == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const AppStateView.loading();
     } else if (sections.isEmpty) {
-      body = const Center(child: Text('คอร์สนี้ยังไม่มีบทเรียน'));
+      body = const AppStateView.empty(
+          message: 'คอร์สนี้ยังไม่มีบทเรียน', icon: Icons.menu_book_outlined);
     } else {
-      body = ListView(
-        padding: const EdgeInsets.all(16),
+      body = Column(
         children: [
           for (final s in sections)
             _SectionAccordion(
@@ -138,9 +124,11 @@ class _ApiCurriculumState extends State<_ApiCurriculum> {
         ],
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: Text(_title.isEmpty ? 'บทเรียน' : _title)),
-      body: body,
+    return SubPageScaffold(
+      title: _title.isEmpty ? 'บทเรียน' : _title,
+      activeRoute: '/learn',
+      fallbackRoute: '/learn',
+      children: [body],
     );
   }
 }
@@ -153,27 +141,14 @@ class _SectionAccordion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            initiallyExpanded: true,
-            title: Text(section.title, style: AppTypography.h2),
-            childrenPadding: const EdgeInsets.only(bottom: 4),
-            children: section.lessons
-                .map((lesson) => _LessonRow(courseId: courseId, lesson: lesson))
-                .toList(),
-          ),
-        ),
+    return AppCard.list(
+      child: ExpansionTile(
+        initiallyExpanded: true,
+        title: Text(section.title, style: AppTypography.sectionTitle),
+        childrenPadding: const EdgeInsets.only(bottom: 4),
+        children: section.lessons
+            .map((lesson) => _LessonRow(courseId: courseId, lesson: lesson))
+            .toList(),
       ),
     );
   }

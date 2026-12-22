@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/mock/current_user.dart';
 import '../theme/colors.dart';
 import '../theme/typography.dart';
 import 'responsive.dart';
+import 'role_scaffold.dart';
 
-/// Shared frame for secondary pages (Settings, Wallet, Checkout, ...):
-/// back button + title, a width-capped scrollable body, keyboard-safe.
+/// Shared frame for pages opened from the menu or from another page
+/// (Settings, Wallet, Jobs, ...): title bar and a width-capped scrollable
+/// body, keyboard-safe. On desktop the role's sidebar stays visible.
 ///
 /// The back button pops when possible, otherwise goes to [fallbackRoute] so a
 /// deep link (or web refresh) never strands the user.
@@ -15,6 +18,7 @@ class SubPageScaffold extends StatelessWidget {
     super.key,
     required this.title,
     required this.children,
+    this.activeRoute = '',
     this.fallbackRoute = '/profile',
     this.bottom,
     this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -22,11 +26,16 @@ class SubPageScaffold extends StatelessWidget {
 
   final String title;
   final List<Widget> children;
+
+  /// Menu entry this page belongs to, highlighted in the desktop sidebar.
+  final String activeRoute;
   final String fallbackRoute;
 
   /// Pinned below the scroll area (e.g. a chat input or a checkout button).
   final Widget? bottom;
   final EdgeInsetsGeometry padding;
+
+  static const double _desktopWidth = 840;
 
   void _back(BuildContext context) {
     if (context.canPop()) {
@@ -38,46 +47,65 @@ class SubPageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: CenteredContent(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => _back(context),
-                      icon: const Icon(Icons.arrow_back, size: 22),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.base(17, weight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: padding,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  children: children,
-                ),
-              ),
-              if (bottom != null) bottom!,
-            ],
+    return ResponsiveBuilder(
+      mobile: (context) => Scaffold(
+        body: SafeArea(
+          child: CenteredContent(child: _page(context, showBack: true)),
+        ),
+      ),
+      desktop: (context) => DesktopShell(
+        role: CurrentUser.role,
+        activeRoute: activeRoute,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _desktopWidth),
+          // A page opened from the sidebar has nothing to go back to.
+          child: _page(
+            context,
+            showBack: activeRoute.isEmpty || Navigator.of(context).canPop(),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _page(BuildContext context, {required bool showBack}) {
+    return Column(
+      children: [
+        SizedBox(
+          height: kToolbarHeight,
+          child: Padding(
+            padding: EdgeInsets.only(left: showBack ? 4 : 16, right: 16),
+            child: Row(
+              children: [
+                if (showBack) ...[
+                  IconButton(
+                    tooltip: 'Back',
+                    onPressed: () => _back(context),
+                    icon: const Icon(Icons.arrow_back, size: 22),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.pageTitle,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: padding,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: children,
+          ),
+        ),
+        if (bottom != null) bottom!,
+      ],
     );
   }
 }

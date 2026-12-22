@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/app_dependencies.dart';
 import '../data/live_repository.dart';
 import 'live_widgets.dart';
+import '../../../core/widgets/app_state_view.dart';
 
 /// The instructor's live classes: schedule a new one, open any to start,
 /// end or cancel it and answer questions.
@@ -57,7 +58,7 @@ class _InstructorLiveScreenState extends State<InstructorLiveScreen> {
   Widget build(BuildContext context) {
     final items = _items;
     return Scaffold(
-      appBar: AppBar(title: const Text('Live Sessions')),
+      appBar: AppBar(title: const Text('Go Live')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _schedule,
         icon: const Icon(Icons.add),
@@ -67,15 +68,13 @@ class _InstructorLiveScreenState extends State<InstructorLiveScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
           if (_failed)
-            LiveStateMessage(text: 'โหลดไลฟ์ของคุณไม่สำเร็จ', onRetry: _load)
+            AppStateView.error(
+                message: 'โหลดไลฟ์ของคุณไม่สำเร็จ', onRetry: _load)
           else if (items == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator()),
-            )
+            const AppStateView.loading()
           else if (items.isEmpty)
-            const LiveStateMessage(
-              text: 'ยังไม่มีไลฟ์\nกด "ตั้งเวลาไลฟ์" เพื่อนัดผู้เรียน',
+            const AppStateView.empty(
+              message: 'ยังไม่มีไลฟ์\nกด "ตั้งเวลาไลฟ์" เพื่อนัดผู้เรียน',
             )
           else
             for (final s in items) ...[
@@ -210,7 +209,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: const Text('ยกเลิก'),
         ),
-        TextButton(
+        FilledButton(
           onPressed: _saving ? null : _save,
           child: const Text('บันทึก'),
         ),

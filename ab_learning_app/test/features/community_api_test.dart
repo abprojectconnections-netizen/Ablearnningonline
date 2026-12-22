@@ -211,7 +211,7 @@ void main() {
   testWidgets('error state has a working retry', (t) async {
     await _pump(t, _FakeCommunity(failLoads: 1));
     expect(find.text('โหลดโพสต์ไม่สำเร็จ'), findsOneWidget);
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(find.text('สวัสดีทุกคน'), findsOneWidget);
   });

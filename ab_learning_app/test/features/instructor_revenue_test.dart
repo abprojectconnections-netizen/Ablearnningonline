@@ -63,7 +63,7 @@ void main() {
     expect(find.text('โหลดข้อมูลรายได้ไม่สำเร็จ'), findsOneWidget);
 
     api.result = <String, dynamic>{'gross': 0, 'payouts': <dynamic>[]};
-    await t.tap(find.text('ลองใหม่'));
+    await t.tap(find.text('ลองอีกครั้ง'));
     await t.pumpAndSettle();
     expect(find.text('ยังไม่มีรอบการจ่ายเงิน'), findsOneWidget);
   });

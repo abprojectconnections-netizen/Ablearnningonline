@@ -20,12 +20,12 @@ void main() {
       await signIn(t, 'corpadmin@ablearning.co');
 
       // Employees: the seeded organization's staff, with manage rights.
-      await tapWhenVisible(t, find.text('Employees'));
+      await openModule(t, 'Employees');
       await waitFor(t, find.textContaining('สิทธิ์ จัดการ'));
       expect(find.textContaining('โหลดพนักงานไม่สำเร็จ'), findsNothing);
 
       // Create a path with one published course.
-      await tapWhenVisible(t, find.text('Learning Paths'));
+      await openModule(t, 'Learning Paths');
       await waitFor(t, find.text('Mobile Onboarding'));
       await tapWhenVisible(t, find.text('สร้างเส้นทาง'));
       await waitFor(t, find.text('สร้าง Learning Path'));
@@ -54,7 +54,7 @@ void main() {
 
       // Back to the sidebar pages: the report reads the live budget.
       await t.pageBack();
-      await tapWhenVisible(t, find.text('Reports'));
+      await openModule(t, 'Reports');
       await waitFor(t, find.text('งบฝึกอบรมคงเหลือ'));
       expect(find.text('โหลดรายงานไม่สำเร็จ'), findsNothing);
     });

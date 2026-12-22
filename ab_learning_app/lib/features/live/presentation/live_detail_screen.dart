@@ -8,6 +8,9 @@ import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../data/live_repository.dart';
 import 'live_widgets.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../data/mock/current_user.dart';
+import '../../../core/navigation/role_menus.dart';
 
 /// One live class. Learners register, ask and upvote questions; the
 /// session's instructor also starts, ends or cancels it and marks
@@ -99,7 +102,7 @@ class _LiveDetailScreenState extends State<LiveDetailScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('ยกเลิก'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(input.text.trim()),
             child: const Text('ยืนยัน'),
           ),
@@ -138,12 +141,9 @@ class _LiveDetailScreenState extends State<LiveDetailScreen> {
 
   Widget _placeholder() {
     if (_failed) {
-      return LiveStateMessage(text: 'โหลดไลฟ์ไม่สำเร็จ', onRetry: _load);
+      return AppStateView.error(message: 'โหลดไลฟ์ไม่สำเร็จ', onRetry: _load);
     }
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 40),
-      child: Center(child: CircularProgressIndicator()),
-    );
+    return const AppStateView.loading();
   }
 
   List<Widget> _actions(LiveSession s) {
@@ -252,6 +252,9 @@ class _LiveDetailScreenState extends State<LiveDetailScreen> {
     final s = detail?.session;
     return SubPageScaffold(
       title: s?.title ?? 'Live',
+      activeRoute: CurrentUser.role == AppRole.instructor
+          ? '/instructor/go-live'
+          : '/live',
       fallbackRoute: '/live',
       children: [
         if (detail == null || s == null)
@@ -282,15 +285,16 @@ class _LiveDetailScreenState extends State<LiveDetailScreen> {
                     ),
                   ),
                 ),
-                IconButton(
+                const SizedBox(width: 8),
+                IconButton.filled(
                   tooltip: 'ส่งคำถาม',
-                  icon: const Icon(Icons.send),
+                  icon: const Icon(Icons.send, size: 18),
                   onPressed: _busy ? null : _ask,
                 ),
               ],
             ),
           if (detail.questions.isEmpty)
-            const LiveStateMessage(text: 'ยังไม่มีคำถาม')
+            const AppStateView.empty(message: 'ยังไม่มีคำถาม')
           else
             for (final q in detail.questions) ...[
               _questionTile(s, q),

@@ -17,7 +17,7 @@ void main() {
       final title = 'Go Developer E2E ${DateTime.now().millisecondsSinceEpoch}';
       await signIn(t, 'employer@ablearning.co');
 
-      await tapWhenVisible(t, find.text('Jobs'));
+      await openModule(t, 'Jobs');
       await waitFor(t, find.text('Flutter Developer'));
 
       // A two-letter title is refused in the form, not sent.
@@ -44,7 +44,7 @@ void main() {
           (find.byType(DropdownButton<String>).evaluate().first.widget
                   as DropdownButton<String>)
               .value!;
-      await tapWhenVisible(t, find.text('Applications'));
+      await openModule(t, 'Applications');
       await waitFor(t, find.textContaining('Flutter Developer ·'));
       final (target, label) = firstStatus() == 'hired'
           ? ('rejected', 'ปฏิเสธ')
@@ -53,14 +53,14 @@ void main() {
       await tapWhenVisible(t, find.text(label).last);
       await t.pump(const Duration(seconds: 1));
       expect(find.textContaining('ปรับสถานะไม่สำเร็จ'), findsNothing);
-      await tapWhenVisible(t, find.text('Jobs'));
+      await openModule(t, 'Jobs');
       await waitFor(t, find.text(title));
-      await tapWhenVisible(t, find.text('Applications'));
+      await openModule(t, 'Applications');
       await waitFor(t, find.textContaining('Flutter Developer ·'));
       expect(firstStatus(), target);
 
       // Talent Search loads (only opted-in learners are listed).
-      await tapWhenVisible(t, find.text('Talent Search'));
+      await openModule(t, 'Talent Search');
       await waitFor(t, find.textContaining('Open to work'));
       await waitForGone(t, find.byType(CircularProgressIndicator));
       expect(find.text('โหลดรายชื่อไม่สำเร็จ'), findsNothing);

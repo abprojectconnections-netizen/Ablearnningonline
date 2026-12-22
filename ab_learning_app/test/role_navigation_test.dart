@@ -17,7 +17,7 @@ void main() {
     for (final role in roles) {
       final menu = sidebarFor(role);
       expect(menu, isNotEmpty, reason: '${labelFor(role)} has no menu');
-      expect(menu.every((item) => item.route != null), isTrue,
+      expect(menu.every((item) => item.route.startsWith('/')), isTrue,
           reason: '${labelFor(role)} has a disabled menu item');
       expect(homeRouteForRole(role), menu.first.route,
           reason: '${labelFor(role)} home does not match its first menu item');
@@ -43,11 +43,10 @@ void main() {
         routes: [
           for (final item in menu)
             GoRoute(
-              path: item.route!,
+              path: item.route,
               builder: (context, state) => RoleScaffold(
                 role: role,
                 activeRoute: state.location,
-                title: item.label,
                 child: Scaffold(
                   body: Center(child: Text('Screen ${state.location}')),
                 ),
@@ -61,9 +60,13 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final item in menu) {
-        await tester.ensureVisible(find.text(item.label).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(item.label).first);
+        // Modules without a tab of their own are in the Menu sheet.
+        final inSheet = menuSheetItemsFor(role).contains(item);
+        if (inSheet) {
+          await tester.tap(find.text('Menu'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text(inSheet ? item.label : item.tabLabel).first);
         await tester.pumpAndSettle();
         expect(find.text('Screen ${item.route}'), findsOneWidget,
             reason: '${labelFor(role)} could not open ${item.label}');

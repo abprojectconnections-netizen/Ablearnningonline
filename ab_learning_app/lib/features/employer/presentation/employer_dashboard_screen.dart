@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/role_switcher_sheet.dart';
 import '../../../data/mock/models.dart';
 import '../application/employer_controller.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_tiles.dart';
 
 /// Employer KPIs and recommended candidates are served by role-guarded APIs.
 class EmployerDashboardScreen extends ConsumerWidget {
@@ -20,9 +22,7 @@ class EmployerDashboardScreen extends ConsumerWidget {
     final talent = ref.watch(topApplicantsProvider);
     return Scaffold(
       appBar: AppBar(
-        title: dashboard.maybeWhen(
-            data: (value) => Text(value.companyName),
-            orElse: () => const Text('Employer Dashboard')),
+        title: const Text('Dashboard'),
         actions: [
           IconButton(
               icon: const Icon(Icons.swap_horiz),
@@ -31,12 +31,25 @@ class EmployerDashboardScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        dashboard.maybeWhen(
+          data: (data) => data.companyName.isEmpty
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    data.companyName,
+                    style: AppTypography.caption
+                        .copyWith(color: AppColors.textSecondary),
+                  ),
+                ),
+          orElse: () => const SizedBox.shrink(),
+        ),
         dashboard.when(
-          loading: () => const SizedBox(
-              height: 92, child: Center(child: CircularProgressIndicator())),
-          error: (error, _) => _LoadError(
-              message: error.toString(),
-              onRetry: () => ref.invalidate(employerDashboardProvider)),
+          loading: () => const AppStateView.loading(),
+          error: (error, _) => AppStateView.error(
+            message: 'โหลดข้อมูลไม่สำเร็จ',
+            onRetry: () => ref.invalidate(employerDashboardProvider),
+          ),
           data: (data) => KpiRow(stats: [
             KpiStat(label: 'Open jobs', value: '${data.openJobs}'),
             KpiStat(label: 'Applications', value: '${data.totalApplications}'),
@@ -44,44 +57,43 @@ class EmployerDashboardScreen extends ConsumerWidget {
             KpiStat(label: 'Hired', value: '${data.hiredCount}'),
           ]),
         ),
-        const SizedBox(height: 20),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Text('Recommended Talent', style: AppTypography.h2),
-          TextButton(
-              onPressed: () => context.push('/employer/talent'),
-              child: const Text('View all')),
-        ]),
-        const SizedBox(height: 8),
+        const AppSectionHeader('เมนูลัด'),
+        AppShortcutGrid(
+          items: [
+            AppShortcut(
+              icon: Icons.work_outline_rounded,
+              label: 'Jobs',
+              onTap: () => context.go('/employer/jobs'),
+            ),
+            AppShortcut(
+              icon: Icons.description_outlined,
+              label: 'Applications',
+              onTap: () => context.go('/employer/applications'),
+            ),
+          ],
+        ),
+        AppSectionHeader(
+          'ผู้สมัครแนะนำ',
+          actionLabel: 'ดูทั้งหมด',
+          onAction: () => context.go('/employer/talent'),
+        ),
         talent.when(
-          loading: () => const Center(
-              child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: CircularProgressIndicator())),
-          error: (error, _) => _LoadError(
-              message: error.toString(),
-              onRetry: () => ref.invalidate(topApplicantsProvider)),
+          loading: () => const AppStateView.loading(),
+          error: (error, _) => AppStateView.error(
+            message: 'โหลดข้อมูลไม่สำเร็จ',
+            onRetry: () => ref.invalidate(topApplicantsProvider),
+          ),
           data: (people) => people.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('ยังไม่มีผู้สมัครที่แนะนำ'))
+              ? const AppStateView.empty(
+                  message: 'ยังไม่มีผู้สมัครที่แนะนำ',
+                  icon: Icons.person_search_outlined)
               : Column(
                   children: people
                       .take(3)
-                      .map((person) => Container(
+                      .map((person) => AppCard(
                             margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.card),
-                                border:
-                                    Border.all(color: AppColors.cardBorder)),
                             child: Row(children: [
-                              CircleAvatar(
-                                  backgroundColor:
-                                      AppColors.primary.withValues(alpha: 0.15),
-                                  child: const Icon(Icons.person,
-                                      color: AppColors.primary)),
+                              const AppIconBox(Icons.person_outline_rounded),
                               const SizedBox(width: 12),
                               Expanded(
                                   child: Column(
@@ -107,15 +119,4 @@ class EmployerDashboardScreen extends ConsumerWidget {
       ]),
     );
   }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(child: Text('โหลดข้อมูลไม่สำเร็จ: $message')),
-        IconButton(onPressed: onRetry, icon: const Icon(Icons.refresh))
-      ]);
 }

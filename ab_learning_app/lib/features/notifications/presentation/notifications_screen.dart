@@ -6,6 +6,8 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 import '../../../data/mock/current_user.dart';
 import '../data/notifications_repository.dart';
+import '../../../core/widgets/app_state_view.dart';
+import '../../../core/widgets/app_card.dart';
 
 /// Inbox for every role. States: loading, error (retry), empty, list.
 class NotificationsScreen extends StatefulWidget {
@@ -91,18 +93,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       fallbackRoute: CurrentUser.homeRouteFor(CurrentUser.role),
       children: [
         if (_loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const AppStateView.loading()
         else if (_failed)
-          _Message(
-            text: 'โหลดการแจ้งเตือนไม่สำเร็จ',
-            action: TextButton(onPressed: _load, child: const Text('ลองใหม่')),
+          AppStateView.error(
+            message: 'โหลดการแจ้งเตือนไม่สำเร็จ',
+            onRetry: _load,
           )
         else if (page == null || page.items.isEmpty)
-          const _Message(
-            text: 'ยังไม่มีการแจ้งเตือน\n'
+          const AppStateView.empty(
+            message: 'ยังไม่มีการแจ้งเตือน\n'
                 'เมื่อมีข่าวสารเกี่ยวกับคอร์สของคุณ จะแสดงที่นี่',
           )
         else ...[
@@ -114,36 +113,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Text('อ่านทั้งหมด (${page.unread})'),
               ),
             ),
-          for (final n in page.items) _Tile(n: n, onTap: () => _open(n)),
+          AppCard.list(
+            child: Column(
+              children: [
+                for (final n in page.items) _Tile(n: n, onTap: () => _open(n)),
+              ],
+            ),
+          ),
         ],
       ],
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.text, this.action});
-
-  final String text;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          const Icon(Icons.notifications_none,
-              size: 40, color: AppColors.textSecondary),
-          const SizedBox(height: 12),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: AppTypography.base(13, color: AppColors.textSecondary),
-          ),
-          if (action != null) action!,
-        ],
-      ),
     );
   }
 }
@@ -158,7 +136,6 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
-      contentPadding: EdgeInsets.zero,
       leading: Icon(
         n.type == 'order_failed' ? Icons.error_outline : Icons.notifications,
         color: n.isRead ? AppColors.textSecondary : AppColors.primary,
