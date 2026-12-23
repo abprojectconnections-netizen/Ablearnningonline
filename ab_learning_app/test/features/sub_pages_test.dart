@@ -1,6 +1,5 @@
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
 import 'package:ab_learning_app/core/network/rest_exception.dart';
-import 'package:ab_learning_app/features/checkout/presentation/checkout_screen.dart';
 import 'package:ab_learning_app/features/community/presentation/community_screen.dart';
 import 'package:ab_learning_app/features/explore/presentation/hifi_explore_screen.dart';
 import 'package:ab_learning_app/features/profile/presentation/certificates_screen.dart';
@@ -23,11 +22,6 @@ Widget _app(String initial) {
     routerConfig: GoRouter(
       initialLocation: initial,
       routes: [
-        GoRoute(
-            path: '/checkout/:id',
-            builder: (_, s) {
-              return CheckoutScreen(courseId: s.pathParameters['id'] ?? '');
-            }),
         GoRoute(
             path: '/community', builder: (_, __) => const CommunityScreen()),
         GoRoute(path: '/tutor', builder: (_, __) => const HifiAiTutorScreen()),
@@ -102,28 +96,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Community'), findsWidgets);
     expect(find.textContaining('Prompt Engineering'), findsOneWidget);
-  });
-
-  group('checkout', () {
-    testWidgets('shows the order and completes a test-mode payment',
-        (tester) async {
-      useViewport(tester, mobileSize);
-      await tester.pumpWidget(_app('/checkout/unknown-course'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('รายการสั่งซื้อ'), findsOneWidget);
-      expect(find.text('PromptPay'), findsOneWidget);
-
-      await tester.tap(find.text('บัตรเครดิต / เดบิต'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('ยืนยันชำระเงิน'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('โหมดทดสอบ'), findsOneWidget);
-      await tester.tap(find.text('ไปที่ My Learning'));
-      await tester.pumpAndSettle();
-      expect(find.text('LEARN PAGE'), findsOneWidget);
-    });
   });
 
   group('AI tutor', () {

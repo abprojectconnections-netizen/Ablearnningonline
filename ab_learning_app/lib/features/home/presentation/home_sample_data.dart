@@ -23,9 +23,6 @@ class HomeCourse {
 }
 
 class HomeSampleData {
-  static const userName = 'คุณอนันต์';
-  static const userInitial = 'A';
-  static const coins = '2,450';
   static const careerProgress = 0.78;
 
   static const continueTitle = 'Go Backend Masterclass';

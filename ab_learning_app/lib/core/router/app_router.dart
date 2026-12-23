@@ -30,7 +30,6 @@ import '../../features/auth/presentation/hifi_register_screen.dart';
 import '../../features/auth/presentation/hifi_splash_screen.dart';
 import '../../features/auth/presentation/interests_screen.dart';
 import '../../features/auth/presentation/otp_screen.dart';
-import '../../features/checkout/presentation/checkout_screen.dart';
 import '../../features/community/presentation/community_screen.dart';
 import '../../features/course/presentation/hifi_course_detail_screen.dart';
 import '../../features/course/presentation/hifi_video_player_screen.dart';
@@ -215,19 +214,14 @@ class AppRouter {
             ),
           ],
         ),
-        // Real enrollment flow (mock repository / API). The test-mode
-        // CheckoutScreen stays available at /checkout-demo/:id.
+        // Enrollment flow: PaymentScreen (sandbox / Stripe test mode on the
+        // API, simulated only for the bundled demo courses).
         GoRoute(
           path: '/checkout/:id',
           builder: (context, state) => PaymentScreen(
             courseId: state.pathParameters['id'] ?? '',
             courseTitle: state.extra as String?,
           ),
-        ),
-        GoRoute(
-          path: '/checkout-demo/:id',
-          builder: (context, state) =>
-              CheckoutScreen(courseId: state.pathParameters['id'] ?? ''),
         ),
         GoRoute(
           path: '/player/:id',
