@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,22 +15,44 @@ import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../auth/domain/auth_models.dart';
+import '../../learn/presentation/learn_sample_data.dart';
 import '../../../core/widgets/role_scaffold.dart';
 import '../../../core/navigation/logout.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../data/mock/models.dart';
 import '../../../core/navigation/role_menus.dart';
 
-/// Demo values from the mockup, used until the API provides them.
-/// TODO(api): `GET /api/v1/me` (profile) and `GET /api/v1/gamification` (stats).
-const _fallbackName = 'Anan Suksawat';
-const _fallbackEmail = 'learner@ablearning.com';
-const _learningProgress = 0.68;
-const _stats = <({String label, String value})>[
-  (label: 'Courses', value: '6'),
-  (label: 'Certificates', value: '3'),
-  (label: 'Streak', value: '18 🔥'),
-];
+/// Shown only before the profile has loaded (the screen sits behind login).
+const _fallbackName = 'ผู้เรียน';
+
+/// The learner's own figures, from `GET /me/courses` and `GET /certificates`.
+class ProfileStats {
+  const ProfileStats({
+    required this.courses,
+    required this.completed,
+    required this.certificates,
+    required this.progress,
+  });
+
+  /// Average progress over enrolled courses, 0..1 (0 with no courses).
+  factory ProfileStats.from(List<double> courseProgress, int certificates) {
+    final completed = courseProgress.where((p) => p >= 1).length;
+    final avg = courseProgress.isEmpty
+        ? 0.0
+        : courseProgress.reduce((a, b) => a + b) / courseProgress.length;
+    return ProfileStats(
+      courses: courseProgress.length,
+      completed: completed,
+      certificates: certificates,
+      progress: avg.clamp(0, 1).toDouble(),
+    );
+  }
+
+  final int courses;
+  final int completed;
+  final int certificates;
+  final double progress;
+}
 
 /// Everything a learner can open that has no tab of its own on mobile.
 const _menuItems = <RoleNavItem>[
@@ -68,15 +92,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _refresh();
   }
 
+  ProfileStats? _stats;
+
   Future<void> _refresh() async {
+    unawaited(_loadStats());
     final user = await AppDependencies.authRepository.fetchProfile();
     if (mounted && user != null) setState(() => _user = user);
   }
 
+  Future<void> _loadStats() async {
+    try {
+      final results = await Future.wait([
+        AppDependencies.learnRepository.enrolled(),
+        AppDependencies.certificatesRepository.list(),
+      ]);
+      final courses = results[0] as List<EnrolledCourse>;
+      final certificates = results[1] as List<Object?>;
+      if (!mounted) return;
+      setState(() => _stats = ProfileStats.from(
+            [for (final c in courses) c.progress],
+            certificates.length,
+          ));
+    } on Object catch (e) {
+      // The figures stay "–"; the rest of the profile still works.
+      debugPrint('profile stats failed to load: $e');
+    }
+  }
+
   String get _name => _user?.displayName ?? _fallbackName;
-  String get _email =>
-      (_user?.email.isNotEmpty ?? false) ? _user!.email : _fallbackEmail;
-  String get _initial => _user?.initial ?? _fallbackName.substring(0, 1);
+  String get _email => _user?.email ?? '';
+  String get _initial => _user?.initial ?? _fallbackName.characters.first;
+
+  String _figure(int? n) => n == null ? '–' : '$n';
+
+  List<KpiStat> get _kpis => [
+        KpiStat(label: 'Courses', value: _figure(_stats?.courses)),
+        KpiStat(label: 'Completed', value: _figure(_stats?.completed)),
+        KpiStat(label: 'Certificates', value: _figure(_stats?.certificates)),
+      ];
 
   Future<void> _logout() => logoutAndOpenLogin(context);
 
@@ -199,10 +252,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const AppProgressBar(value: _learningProgress),
+                  AppProgressBar(value: _stats?.progress ?? 0),
                   const SizedBox(height: 6),
                   Text(
-                    '${(_learningProgress * 100).round()}% Learning Progress',
+                    _stats == null
+                        ? 'Learning Progress'
+                        : '${(_stats!.progress * 100).round()}% Learning Progress',
                     style: AppTypography.base(
                       11.5,
                       color: AppColors.textSecondary,
@@ -236,12 +291,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  KpiRow(
-                    stats: [
-                      for (final s in _stats)
-                        KpiStat(label: s.label, value: s.value),
-                    ],
-                  ),
+                  KpiRow(stats: _kpis),
                 ],
               ),
             ),

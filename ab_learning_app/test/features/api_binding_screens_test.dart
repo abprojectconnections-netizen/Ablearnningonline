@@ -16,6 +16,9 @@ class _FakeCatalog implements CatalogRepository {
   final saved = <String>[];
   bool acceptProgress = true;
 
+  /// When set, every read fails like a dropped connection.
+  bool offline = false;
+
   @override
   bool get bundledOnly => false;
 
@@ -23,7 +26,12 @@ class _FakeCatalog implements CatalogRepository {
   Future<HomeFeed?> homeFeed() async => null;
 
   @override
-  Future<CatalogCourse?> course(String id) async => id == '7'
+  Future<CatalogCourse?> course(String id) async {
+    if (offline) throw Exception('offline');
+    return _course(id);
+  }
+
+  CatalogCourse? _course(String id) => id == '7'
       ? const CatalogCourse(
           id: 7,
           title: 'Server Course',
@@ -55,7 +63,12 @@ class _FakeCatalog implements CatalogRepository {
       ];
 
   @override
-  Future<LessonDetail?> lesson(String id) async => switch (id) {
+  Future<LessonDetail?> lesson(String id) async {
+    if (offline) throw Exception('offline');
+    return _lesson(id);
+  }
+
+  LessonDetail? _lesson(String id) => switch (id) {
         '11' => const LessonDetail(
             id: 11,
             courseId: 7,
@@ -128,7 +141,34 @@ void main() {
       expect(find.textContaining('฿1,000'), findsWidgets);
     });
 
-    testWidgets('an unknown id falls back to the sample', (tester) async {
+    testWidgets(
+        'a server course that fails to load shows a retry, not the demo',
+        (tester) async {
+      catalog.offline = true;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('โหลดข้อมูลคอร์สไม่สำเร็จ'), findsOneWidget);
+      expect(find.text('Go Backend Professional'), findsNothing);
+
+      catalog.offline = false;
+      await tester.tap(find.text('ลองอีกครั้ง'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server Course'), findsWidgets);
+    });
+
+    testWidgets('a numeric id the server does not have is an error',
+        (tester) async {
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/999'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('โหลดข้อมูลคอร์สไม่สำเร็จ'), findsOneWidget);
+      expect(find.text('Go Backend Professional'), findsNothing);
+    });
+
+    testWidgets('a text id keeps the bundled demo course', (tester) async {
       useViewport(tester, mobileSize);
       await tester.pumpWidget(_app('/course/go-backend'));
       await tester.pumpAndSettle();
@@ -145,6 +185,25 @@ void main() {
 
       expect(find.text('Server Lesson One'), findsWidgets);
       expect(find.textContaining('Server Lesson Two'), findsWidgets);
+    });
+
+    testWidgets(
+        'a server lesson that fails to load shows a retry, not the demo',
+        (tester) async {
+      catalog.offline = true;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('โหลดบทเรียนไม่สำเร็จ'), findsOneWidget);
+      expect(find.textContaining('REST API with Go'), findsNothing);
+      expect(find.textContaining('JWT Authentication'), findsNothing);
+
+      catalog.offline = false;
+      await tester.tap(find.text('ลองอีกครั้ง'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server Lesson One'), findsWidgets);
+      expect(catalog.saved, isEmpty);
     });
 
     testWidgets('next saves progress, then opens the next lesson',

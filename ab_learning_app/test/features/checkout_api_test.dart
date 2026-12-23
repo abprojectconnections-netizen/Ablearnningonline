@@ -55,6 +55,9 @@ ResponseBody _json(String body, [int status = 200]) => ResponseBody.fromString(
 }
 
 class _FakeCatalog implements CatalogRepository {
+  /// When set, loading the course fails like a dropped connection.
+  bool offline = false;
+
   @override
   bool get bundledOnly => false;
 
@@ -62,15 +65,18 @@ class _FakeCatalog implements CatalogRepository {
   Future<HomeFeed?> homeFeed() async => null;
 
   @override
-  Future<CatalogCourse?> course(String id) async => id == '7'
-      ? const CatalogCourse(
-          id: 7,
-          title: 'Server Course',
-          price: 1500,
-          discountPrice: 1000,
-          instructorName: 'Dr. Krit',
-        )
-      : null;
+  Future<CatalogCourse?> course(String id) async {
+    if (offline) throw Exception('offline');
+    return id == '7' ? _course : null;
+  }
+
+  static const _course = CatalogCourse(
+    id: 7,
+    title: 'Server Course',
+    price: 1500,
+    discountPrice: 1000,
+    instructorName: 'Dr. Krit',
+  );
 
   @override
   Future<List<CatalogSection>?> curriculum(String courseId) async => null;
@@ -236,9 +242,11 @@ void main() {
 
   group('PaymentScreen with the API', () {
     late _FakeOrders orders;
+    late _FakeCatalog catalog;
 
     setUp(() {
-      AppDependencies.catalogRepository = _FakeCatalog();
+      catalog = _FakeCatalog();
+      AppDependencies.catalogRepository = catalog;
       orders = _FakeOrders(
         const CheckoutResult.success(
           PaidOrder(code: 'ORD-TEST-1', status: 'paid', total: 1000),
@@ -259,6 +267,24 @@ void main() {
       expect(find.text('พร้อมเพย์'), findsOneWidget);
       expect(find.text('โมบายแบงก์กิ้ง'), findsNothing);
       expect(find.text('AB Wallet'), findsNothing);
+    });
+
+    testWidgets('a course that fails to load never simulates a payment',
+        (tester) async {
+      catalog.offline = true;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('โหลดข้อมูลคอร์สไม่สำเร็จ'), findsOneWidget);
+      expect(find.textContaining('ชำระเงิน ฿'), findsNothing);
+      expect(orders.calls, isEmpty);
+
+      catalog.offline = false;
+      await tester.tap(find.text('ลองอีกครั้ง'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server Course'), findsOneWidget);
+      expect(find.textContaining('ชำระเงิน ฿1,000'), findsOneWidget);
     });
 
     testWidgets('paying creates one order and shows its code', (tester) async {
