@@ -26,7 +26,7 @@ class EmployerDashboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
               icon: const Icon(Icons.swap_horiz),
-              tooltip: 'Switch role',
+              tooltip: 'สลับบทบาท',
               onPressed: () => showRoleSwitcherSheet(context))
         ],
       ),
@@ -51,10 +51,11 @@ class EmployerDashboardScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(employerDashboardProvider),
           ),
           data: (data) => KpiRow(stats: [
-            KpiStat(label: 'Open jobs', value: '${data.openJobs}'),
-            KpiStat(label: 'Applications', value: '${data.totalApplications}'),
-            KpiStat(label: 'Shortlisted', value: '${data.shortlistedCount}'),
-            KpiStat(label: 'Hired', value: '${data.hiredCount}'),
+            KpiStat(label: 'งานที่เปิดรับ', value: '${data.openJobs}'),
+            KpiStat(label: 'ใบสมัคร', value: '${data.totalApplications}'),
+            KpiStat(
+                label: 'ผ่านการคัดเลือก', value: '${data.shortlistedCount}'),
+            KpiStat(label: 'รับเข้าทำงาน', value: '${data.hiredCount}'),
           ]),
         ),
         const AppSectionHeader('เมนูลัด'),

@@ -48,15 +48,15 @@ class _InstructorRevenueScreenState
   List<KpiStat> _kpis(Map<String, dynamic> d) {
     String m(String key) => formatBahtExact(_money(d[key]));
     return [
-      KpiStat(label: 'Gross', value: m('gross')),
+      KpiStat(label: 'ยอดขายรวม', value: m('gross')),
       KpiStat(
-        label: 'Platform Fee',
+        label: 'ค่าธรรมเนียมแพลตฟอร์ม',
         value: m('platform_fee'),
         deltaIsPositive: false,
       ),
-      KpiStat(label: 'Net', value: m('net')),
-      KpiStat(label: 'Pending', value: m('pending')),
-      KpiStat(label: 'Paid Out', value: m('paid_out')),
+      KpiStat(label: 'รายได้สุทธิ', value: m('net')),
+      KpiStat(label: 'รอจ่าย', value: m('pending')),
+      KpiStat(label: 'จ่ายแล้ว', value: m('paid_out')),
     ];
   }
 

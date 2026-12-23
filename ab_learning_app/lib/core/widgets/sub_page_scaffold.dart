@@ -79,7 +79,7 @@ class SubPageScaffold extends StatelessWidget {
               children: [
                 if (showBack) ...[
                   IconButton(
-                    tooltip: 'Back',
+                    tooltip: 'กลับ',
                     onPressed: () => _back(context),
                     icon: const Icon(Icons.arrow_back, size: 22),
                   ),

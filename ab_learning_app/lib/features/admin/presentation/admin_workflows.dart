@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
+import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -335,7 +336,7 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
         builder: (context) => AlertDialog(
               title: const Text('ยืนยันคืนเงิน'),
               content: Text(
-                  'คืนเงิน ${payment['amount'] ?? ''} ให้ ${payment['customer_name'] ?? payment['customer'] ?? 'ลูกค้า'}?'),
+                  'คืนเงิน ${formatBahtJson(payment['amount'])} ให้ ${payment['customer_name'] ?? payment['customer'] ?? 'ลูกค้า'}?'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -389,7 +390,7 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
                               title: Text(
                                   '${payment['reference'] ?? payment['id'] ?? 'รายการ'}'),
                               subtitle: Text(
-                                  '${payment['customer_name'] ?? payment['customer'] ?? payment['user_email'] ?? ''} · ฿${payment['amount'] ?? 0} · ${paymentStatusLabel('${payment['status'] ?? ''}')}'),
+                                  '${payment['customer_name'] ?? payment['customer'] ?? payment['user_email'] ?? ''} · ${formatBahtJson(payment['amount'])} · ${paymentStatusLabel('${payment['status'] ?? ''}')}'),
                               trailing: payment['status'] == 'refunded'
                                   ? const StatusPill(
                                       label: 'คืนเงินแล้ว',

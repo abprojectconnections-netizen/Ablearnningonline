@@ -65,9 +65,9 @@ void main() {
 
       await tester.pumpWidget(_router('/profile'));
       await tester.pumpAndSettle();
-      expect(_kpi(tester, 'Courses'), '3');
-      expect(_kpi(tester, 'Completed'), '1');
-      expect(_kpi(tester, 'Certificates'), '1');
+      expect(_kpi(tester, 'คอร์ส'), '3');
+      expect(_kpi(tester, 'เรียนจบ'), '1');
+      expect(_kpi(tester, 'ใบรับรอง'), '1');
       expect(find.text('50% Learning Progress'), findsOneWidget);
       expect(find.text('18 🔥'), findsNothing);
     });
@@ -79,7 +79,7 @@ void main() {
 
       await tester.pumpWidget(_router('/profile'));
       await tester.pumpAndSettle();
-      expect(_kpi(tester, 'Courses'), '0');
+      expect(_kpi(tester, 'คอร์ส'), '0');
       expect(find.text('0% Learning Progress'), findsOneWidget);
     });
 
@@ -90,7 +90,7 @@ void main() {
 
       await tester.pumpWidget(_router('/profile'));
       await tester.pumpAndSettle();
-      expect(_kpi(tester, 'Courses'), '–');
+      expect(_kpi(tester, 'คอร์ส'), '–');
       expect(find.text('Learning Progress'), findsOneWidget);
     });
   });
@@ -122,8 +122,8 @@ void main() {
     await tester.pumpWidget(_router('/profile'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Logout'));
-    await tester.tap(find.text('Logout'));
+    await tester.ensureVisible(find.text('ออกจากระบบ'));
+    await tester.tap(find.text('ออกจากระบบ'));
     await tester.pumpAndSettle();
 
     expect(find.text('LOGIN PAGE'), findsOneWidget);

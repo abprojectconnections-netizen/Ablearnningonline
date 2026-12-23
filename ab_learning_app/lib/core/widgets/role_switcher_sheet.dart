@@ -26,7 +26,7 @@ Future<void> showRoleSwitcherSheet(BuildContext host) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Switch role', style: AppTypography.h1.copyWith(fontSize: 18)),
+            Text('สลับบทบาท', style: AppTypography.h1.copyWith(fontSize: 18)),
             const SizedBox(height: 4),
             Text(
               'Demo helper — no separate login needed per role yet.',
@@ -67,7 +67,7 @@ Future<void> showRoleSwitcherSheet(BuildContext host) {
                 backgroundColor: AppColors.pillErrorBg,
                 child: Icon(Icons.logout, color: AppColors.error, size: 18),
               ),
-              title: Text('Logout',
+              title: Text('ออกจากระบบ',
                   style: AppTypography.body.copyWith(color: AppColors.error)),
               onTap: () {
                 Navigator.of(context).pop();
