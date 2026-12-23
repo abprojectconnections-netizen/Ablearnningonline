@@ -358,7 +358,7 @@ class _EmployerApplicationsScreenState
   static const _statuses = {
     'submitted': 'ใบสมัครใหม่',
     'reviewed': 'ตรวจแล้ว',
-    'shortlisted': 'Shortlist',
+    'shortlisted': 'ผ่านการคัดเลือก',
     'rejected': 'ปฏิเสธ',
     'hired': 'รับเข้าทำงาน'
   };

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
@@ -24,7 +25,7 @@ class AdminDashboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.swap_horiz),
-            tooltip: 'Switch role',
+            tooltip: 'สลับบทบาท',
             onPressed: () => showRoleSwitcherSheet(context),
           ),
         ],
@@ -39,18 +40,21 @@ class AdminDashboardScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(adminDashboardProvider),
             ),
             data: (data) => KpiRow(stats: [
-              KpiStat(label: 'Users', value: '${data['users_total'] ?? 0}'),
               KpiStat(
-                  label: 'Instructors', value: '${data['instructors'] ?? 0}'),
+                  label: 'ผู้ใช้ทั้งหมด', value: '${data['users_total'] ?? 0}'),
+              KpiStat(label: 'ผู้สอน', value: '${data['instructors'] ?? 0}'),
               KpiStat(
-                  label: 'Published courses',
+                  label: 'คอร์สที่เผยแพร่',
                   value: '${data['courses_published'] ?? 0}'),
               KpiStat(
-                  label: 'Pending courses',
+                  label: 'คอร์สรอตรวจ',
                   value: '${data['courses_pending'] ?? 0}'),
-              KpiStat(label: 'Revenue', value: '฿${data['revenue'] ?? 0}'),
               KpiStat(
-                  label: 'Open reports', value: '${data['open_reports'] ?? 0}'),
+                  label: 'รายได้แพลตฟอร์ม',
+                  value: formatBahtJson(data['revenue'])),
+              KpiStat(
+                  label: 'รายงานที่ยังไม่ปิด',
+                  value: '${data['open_reports'] ?? 0}'),
             ]),
           ),
           const AppSectionHeader('เมนูลัด'),
@@ -86,7 +90,7 @@ class AdminDashboardScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(adminDashboardProvider),
             ),
             data: (data) => AppCard(
-              child: Text('มูลค่าการขายรวม: ฿${data['gmv'] ?? 0}',
+              child: Text('มูลค่าการขายรวม: ${formatBahtJson(data['gmv'])}',
                   style: AppTypography.caption
                       .copyWith(color: AppColors.textSecondary)),
             ),

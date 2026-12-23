@@ -23,3 +23,11 @@ String formatBahtExact(double amount) {
   final fraction = frac == 0 ? '' : '.${frac.toString().padLeft(2, '0')}';
   return '${amount < 0 && cents > 0 ? '-' : ''}฿$whole$fraction';
 }
+
+/// [formatBahtExact] for an amount straight from the API, which may be
+/// missing, a number or a decimal string.
+String formatBahtJson(Object? amount) => formatBahtExact(
+      amount is num
+          ? amount.toDouble()
+          : double.tryParse('${amount ?? ''}') ?? 0,
+    );

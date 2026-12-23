@@ -126,9 +126,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _figure(int? n) => n == null ? '–' : '$n';
 
   List<KpiStat> get _kpis => [
-        KpiStat(label: 'Courses', value: _figure(_stats?.courses)),
-        KpiStat(label: 'Completed', value: _figure(_stats?.completed)),
-        KpiStat(label: 'Certificates', value: _figure(_stats?.certificates)),
+        KpiStat(label: 'คอร์ส', value: _figure(_stats?.courses)),
+        KpiStat(label: 'เรียนจบ', value: _figure(_stats?.completed)),
+        KpiStat(label: 'ใบรับรอง', value: _figure(_stats?.certificates)),
       ];
 
   Future<void> _logout() => logoutAndOpenLogin(context);
@@ -201,7 +201,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       color: AppColors.danger,
                     ),
                     title: Text(
-                      'Logout',
+                      'ออกจากระบบ',
                       style: AppTypography.base(
                         14,
                         weight: FontWeight.w600,
@@ -266,7 +266,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 20),
                   AppButton.ghost(
                       icon: Icons.logout_rounded,
-                      label: 'Logout',
+                      label: 'ออกจากระบบ',
                       onPressed: _logout),
                 ],
               ),

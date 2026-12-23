@@ -313,7 +313,7 @@ void main() {
       await _pump(t, backend, const AdminPaymentsScreen());
 
       expect(find.text('รายการชำระเงิน 2 รายการ'), findsOneWidget);
-      expect(find.text('Ann · ฿1290 · ชำระแล้ว'), findsOneWidget);
+      expect(find.text('Ann · ฿1,290 · ชำระแล้ว'), findsOneWidget);
       expect(
           find.text('ben@ablearning.co · ฿590 · คืนเงินแล้ว'), findsOneWidget);
       // Already refunded payments cannot be refunded again.
@@ -322,7 +322,7 @@ void main() {
 
       await t.tap(find.widgetWithText(TextButton, 'คืนเงิน'));
       await t.pumpAndSettle();
-      expect(find.text('คืนเงิน 1290 ให้ Ann?'), findsOneWidget);
+      expect(find.text('คืนเงิน ฿1,290 ให้ Ann?'), findsOneWidget);
       await t.tap(find.text('ยกเลิก'));
       await t.pumpAndSettle();
       expect(backend.sent('POST', '/admin/payments/2/refund'), isEmpty);

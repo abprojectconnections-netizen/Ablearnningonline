@@ -53,7 +53,7 @@ void main() {
     );
     expect(find.text('฿12,500'), findsOneWidget);
     expect(find.text('฿4,000.50'), findsNWidgets(2));
-    expect(find.text('รอจ่าย'), findsOneWidget);
+    expect(find.text('รอจ่าย'), findsNWidgets(2));
     expect(find.text('2026-11-01 – 2026-11-30'), findsOneWidget);
   });
 

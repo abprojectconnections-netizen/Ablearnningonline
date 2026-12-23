@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/format/baht.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/role_switcher_sheet.dart';
@@ -27,7 +28,7 @@ class CorporateDashboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.swap_horiz),
-            tooltip: 'Switch role',
+            tooltip: 'สลับบทบาท',
             onPressed: () => showRoleSwitcherSheet(context),
           ),
         ],
@@ -49,13 +50,25 @@ class CorporateDashboardScreen extends ConsumerWidget {
               message: 'โหลดข้อมูลไม่สำเร็จ',
               onRetry: () => ref.invalidate(corporateDashboardProvider),
             ),
-            data: (data) => KpiRow(
-                stats: (data['kpis'] as List<dynamic>? ?? const []).map((item) {
-              final kpi = item as Map<String, dynamic>;
-              return KpiStat(
-                  label: '${kpi['label'] ?? ''}',
-                  value: '${kpi['value'] ?? ''}');
-            }).toList()),
+            data: (data) => KpiRow(stats: [
+              KpiStat(
+                  label: 'พนักงาน',
+                  value: '${data['registered_employees'] ?? 0}'),
+              KpiStat(
+                  label: 'ผู้เรียนที่กำลังเรียน',
+                  value: '${data['active_learners'] ?? 0}'),
+              KpiStat(
+                  label: 'อัตราเรียนจบ',
+                  value:
+                      '${(data['completion_rate_pct'] as num? ?? 0).toStringAsFixed(0)}%'),
+              KpiStat(
+                  label: 'ชั่วโมงเรียนที่จบแล้ว',
+                  value:
+                      (data['training_hours'] as num? ?? 0).toStringAsFixed(1)),
+              KpiStat(
+                  label: 'งบฝึกอบรมคงเหลือ',
+                  value: formatBahtJson(data['training_budget'])),
+            ]),
           ),
           const AppSectionHeader('เมนูลัด'),
           AppShortcutGrid(
@@ -90,7 +103,7 @@ class CorporateDashboardScreen extends ConsumerWidget {
                 child: Column(children: [
                   for (final department in departments)
                     _DeptRow(
-                        name: '${department['department'] ?? 'Unassigned'}',
+                        name: _departmentName(department['department']),
                         progress: ((department['avg_progress'] as num? ?? 0)
                                     .toDouble() /
                                 100)
@@ -111,6 +124,10 @@ class CorporateDashboardScreen extends ConsumerWidget {
     );
   }
 }
+
+/// The API files staff without a department under 'Unassigned'.
+String _departmentName(Object? name) =>
+    name == null || name == 'Unassigned' ? 'ไม่ระบุแผนก' : '$name';
 
 class _DeptRow extends StatelessWidget {
   final String name;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
@@ -25,7 +26,7 @@ class InstructorDashboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.swap_horiz),
-            tooltip: 'Switch role',
+            tooltip: 'สลับบทบาท',
             onPressed: () => showRoleSwitcherSheet(context),
           ),
         ],
@@ -41,12 +42,13 @@ class InstructorDashboardScreen extends ConsumerWidget {
             ),
             data: (data) => KpiRow(stats: [
               KpiStat(
-                  label: 'Revenue', value: '฿${data['revenue_total'] ?? 0}'),
+                  label: 'รายได้',
+                  value: formatBahtJson(data['revenue_total'])),
               KpiStat(
-                  label: 'Students', value: '${data['students_total'] ?? 0}'),
-              KpiStat(label: 'Courses', value: '${data['courses_total'] ?? 0}'),
+                  label: 'ผู้เรียน', value: '${data['students_total'] ?? 0}'),
+              KpiStat(label: 'คอร์ส', value: '${data['courses_total'] ?? 0}'),
               KpiStat(
-                  label: 'Rating',
+                  label: 'คะแนนเฉลี่ย',
                   value:
                       '${(data['rating_avg'] as num? ?? 0).toStringAsFixed(1)} ★'),
             ]),
