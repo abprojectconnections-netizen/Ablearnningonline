@@ -14,6 +14,7 @@ import '../../catalog/data/catalog_models.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../checkout/data/orders_repository.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tiles.dart';
 import '../../../core/widgets/hifi_button.dart';
 
@@ -33,9 +34,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
   _PaymentMethod _selectedMethod = _PaymentMethod.promptPay;
   bool _isProcessing = false;
 
-  /// Server course for a numeric id; null means the bundled demo flow.
+  /// Server course for a numeric id (online). Null for the bundled demo
+  /// flow, or while a real course is loading or after it failed to load:
+  /// a real course never falls back to the demo's simulated payment.
   CatalogCourse? _apiCourse;
   bool _loadingCourse = false;
+
+  late final bool _isApiCourse =
+      !AppDependencies.catalogRepository.bundledOnly &&
+          ApiCatalogRepository.numericId(widget.courseId) != null;
 
   /// Reused by every tap of "pay", so a retry never creates a second order.
   final String _idempotencyKey = _newIdempotencyKey();
@@ -49,16 +56,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void initState() {
     super.initState();
-    final catalog = AppDependencies.catalogRepository;
-    if (!catalog.bundledOnly &&
-        ApiCatalogRepository.numericId(widget.courseId) != null) {
+    if (_isApiCourse) {
       _loadingCourse = true;
-      _loadCourse(catalog);
+      _loadCourse();
     }
   }
 
-  Future<void> _loadCourse(CatalogRepository catalog) async {
-    final course = await catalog.course(widget.courseId);
+  Future<void> _loadCourse() async {
+    if (!_loadingCourse) setState(() => _loadingCourse = true);
+    CatalogCourse? course;
+    try {
+      course = await AppDependencies.catalogRepository.course(widget.courseId);
+    } on Object catch (e) {
+      debugPrint('course failed to load for payment: $e');
+    }
     if (!mounted) return;
     setState(() {
       _apiCourse = course;
@@ -195,6 +206,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       await _payWithApi(api);
       return;
     }
+    if (_isApiCourse) return; // not loaded: never simulate a payment
     setState(() => _isProcessing = true);
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
@@ -259,6 +271,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     if (_loadingCourse) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_isApiCourse && _apiCourse == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('ชำระเงิน')),
+        body: AppStateView.error(
+          message: 'โหลดข้อมูลคอร์สไม่สำเร็จ ยังไม่มีการชำระเงิน',
+          onRetry: _loadCourse,
+        ),
+      );
     }
     final Course course = MockRepository.courseById(widget.courseId);
     final String title = widget.courseTitle ?? course.title;

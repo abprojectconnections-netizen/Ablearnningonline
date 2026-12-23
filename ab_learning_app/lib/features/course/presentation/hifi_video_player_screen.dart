@@ -10,13 +10,15 @@ import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_progress_bar.dart';
+import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../../catalog/data/catalog_repository.dart';
 import 'course_back_button.dart';
 
-/// Demo content from `02-hifi-mockups.html` (screen 13), used for slug ids
-/// and when the server has nothing for a numeric id.
+/// Demo content from `02-hifi-mockups.html` (screen 13), used only for the
+/// bundled demo lessons (text ids, or `USE_MOCK_AUTH`). A real lesson that
+/// fails to load shows an error with a retry, never this demo.
 const _lessonTitle = 'REST API with Go';
 const _nextLessonTitle = 'JWT Authentication';
 const _tabs = <String>['Resources', 'Notes', 'Discussion', 'Ask AI ✨'];
@@ -40,22 +42,32 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
   List<CatalogLesson> _siblings = const [];
   bool _loading = false;
 
+  /// A lesson that lives on the server (numeric id, online).
+  late final bool _isApiLesson =
+      !AppDependencies.catalogRepository.bundledOnly &&
+          ApiCatalogRepository.numericId(widget.lessonId) != null;
+
   @override
   void initState() {
     super.initState();
-    final repo = AppDependencies.catalogRepository;
-    if (!repo.bundledOnly &&
-        ApiCatalogRepository.numericId(widget.lessonId) != null) {
+    if (_isApiLesson) {
       _loading = true;
-      _loadFromApi(repo);
+      _loadFromApi();
     }
   }
 
-  /// Falls back to the bundled demo lesson when the server has nothing.
-  Future<void> _loadFromApi(CatalogRepository repo) async {
-    final detail = await repo.lesson(widget.lessonId);
-    final sections =
-        detail == null ? null : await repo.curriculum('${detail.courseId}');
+  Future<void> _loadFromApi() async {
+    if (!_loading) setState(() => _loading = true);
+    final repo = AppDependencies.catalogRepository;
+    LessonDetail? detail;
+    List<CatalogSection>? sections;
+    try {
+      detail = await repo.lesson(widget.lessonId);
+      sections =
+          detail == null ? null : await repo.curriculum('${detail.courseId}');
+    } on Object catch (e) {
+      debugPrint('lesson failed to load: $e');
+    }
     if (!mounted) return;
     setState(() {
       _detail = detail;
@@ -176,6 +188,15 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_isApiLesson && _detail == null) {
+      return Scaffold(
+        appBar: AppBar(leading: const CourseBackButton()),
+        body: AppStateView.error(
+          message: 'โหลดบทเรียนไม่สำเร็จ',
+          onRetry: _loadFromApi,
+        ),
+      );
     }
     return Scaffold(
       body: ResponsiveBuilder(

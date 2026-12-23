@@ -10,6 +10,7 @@ import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../catalog/data/catalog_repository.dart';
 import 'course_back_button.dart';
+import '../../../core/widgets/app_state_view.dart';
 import 'course_content.dart';
 import '../../../core/widgets/role_scaffold.dart';
 import '../../../data/mock/current_user.dart';
@@ -27,35 +28,59 @@ class HifiCourseDetailScreen extends StatefulWidget {
 
 class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
   CourseContent? _content;
+  bool _failed = false;
+
+  /// A course on the server (numeric id, online). Text ids are the bundled
+  /// demo courses.
+  late final bool _isApiCourse =
+      !AppDependencies.catalogRepository.bundledOnly &&
+          ApiCatalogRepository.numericId(widget.courseId) != null;
 
   @override
   void initState() {
     super.initState();
-    final repo = AppDependencies.catalogRepository;
-    if (repo.bundledOnly) {
-      _content = CourseContent.sample();
+    if (_isApiCourse) {
+      _load();
     } else {
-      _load(repo);
+      _content = CourseContent.sample();
     }
   }
 
-  /// Falls back to the bundled demo content when the server has nothing for
-  /// this id (slug id, offline, 404/5xx), so the screen is never blank.
-  Future<void> _load(CatalogRepository repo) async {
-    final course = await repo.course(widget.courseId);
-    final sections =
-        course == null ? null : await repo.curriculum(widget.courseId);
+  /// A real course that fails to load (offline, 404/5xx) shows an error with
+  /// a retry, never the demo course, which could then be "bought".
+  Future<void> _load() async {
+    if (_failed) setState(() => _failed = false);
+    final repo = AppDependencies.catalogRepository;
+    CourseContent? content;
+    try {
+      final course = await repo.course(widget.courseId);
+      final sections =
+          course == null ? null : await repo.curriculum(widget.courseId);
+      if (course != null) {
+        content = CourseContent.fromApi(course, sections ?? const []);
+      }
+    } on Object catch (e) {
+      debugPrint('course failed to load: $e');
+    }
     if (!mounted) return;
     setState(() {
-      _content = course == null
-          ? CourseContent.sample()
-          : CourseContent.fromApi(course, sections ?? const []);
+      _content = content;
+      _failed = content == null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final content = _content;
+    if (content == null && _failed) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('คอร์ส')),
+        body: AppStateView.error(
+          message: 'โหลดข้อมูลคอร์สไม่สำเร็จ',
+          onRetry: _load,
+        ),
+      );
+    }
     if (content == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

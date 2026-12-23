@@ -1,4 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
+import 'package:ab_learning_app/core/widgets/kpi_card.dart';
+import 'package:ab_learning_app/features/certificates/data/certificates_repository.dart';
+import 'package:ab_learning_app/features/learn/data/learn_repository.dart';
+import 'package:ab_learning_app/features/learn/presentation/learn_sample_data.dart';
 import 'package:ab_learning_app/features/learn/presentation/learn_screen.dart';
 import 'package:ab_learning_app/features/profile/presentation/profile_screen.dart';
 import 'package:flutter/material.dart';
@@ -39,14 +45,62 @@ Widget _router(String initial) {
 void main() {
   installMockAuth();
 
-  testWidgets('profile falls back to demo data when signed out',
+  testWidgets('profile shows no demo person before it has loaded',
       (tester) async {
     useViewport(tester, mobileSize);
 
     await tester.pumpWidget(_router('/profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Anan Suksawat'), findsOneWidget);
-    expect(find.text('learner@ablearning.com'), findsOneWidget);
+    expect(find.text('ผู้เรียน'), findsOneWidget);
+    expect(find.text('Anan Suksawat'), findsNothing);
+    expect(find.text('learner@ablearning.com'), findsNothing);
+  });
+
+  group('profile figures come from the learner\'s own data', () {
+    testWidgets('courses, completed, certificates and progress',
+        (tester) async {
+      useViewport(tester, desktopSize);
+      AppDependencies.learnRepository = _Learn([1.0, 0.5, 0.0]);
+      AppDependencies.certificatesRepository = _Certs(1);
+
+      await tester.pumpWidget(_router('/profile'));
+      await tester.pumpAndSettle();
+      expect(_kpi(tester, 'Courses'), '3');
+      expect(_kpi(tester, 'Completed'), '1');
+      expect(_kpi(tester, 'Certificates'), '1');
+      expect(find.text('50% Learning Progress'), findsOneWidget);
+      expect(find.text('18 🔥'), findsNothing);
+    });
+
+    testWidgets('a new learner sees zeros', (tester) async {
+      useViewport(tester, desktopSize);
+      AppDependencies.learnRepository = _Learn(const []);
+      AppDependencies.certificatesRepository = _Certs(0);
+
+      await tester.pumpWidget(_router('/profile'));
+      await tester.pumpAndSettle();
+      expect(_kpi(tester, 'Courses'), '0');
+      expect(find.text('0% Learning Progress'), findsOneWidget);
+    });
+
+    testWidgets('figures stay blank when they fail to load', (tester) async {
+      useViewport(tester, desktopSize);
+      AppDependencies.learnRepository = _Learn(null);
+      AppDependencies.certificatesRepository = _Certs(2);
+
+      await tester.pumpWidget(_router('/profile'));
+      await tester.pumpAndSettle();
+      expect(_kpi(tester, 'Courses'), '–');
+      expect(find.text('Learning Progress'), findsOneWidget);
+    });
+  });
+
+  test('ProfileStats averages progress and counts completed courses', () {
+    final s = ProfileStats.from([1, 1, 0.25, 0.75], 2);
+    expect(s.courses, 4);
+    expect(s.completed, 2);
+    expect(s.certificates, 2);
+    expect(s.progress, closeTo(0.75, 1e-9));
   });
 
   testWidgets('profile shows the signed-in user', (tester) async {
@@ -112,4 +166,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EXPLORE PAGE'), findsOneWidget);
   });
+}
+
+String? _kpi(WidgetTester tester, String label) {
+  final card =
+      find.ancestor(of: find.text(label), matching: find.byType(KpiCard));
+  final texts = find
+      .descendant(of: card.first, matching: find.byType(Text))
+      .evaluate()
+      .map((e) => (e.widget as Text).data)
+      .where((t) => t != label);
+  return texts.isEmpty ? null : texts.first;
+}
+
+class _Learn implements LearnRepository {
+  _Learn(this.progress);
+  final List<double>? progress;
+
+  @override
+  bool get bundledOnly => false;
+
+  @override
+  Future<List<EnrolledCourse>> enrolled() async {
+    final p = progress;
+    if (p == null) throw Exception('offline');
+    return [
+      for (var i = 0; i < p.length; i++)
+        enrolledFromJson(
+            {'id': i + 1, 'title': 'C$i', 'progress': p[i] * 100}, i),
+    ];
+  }
+}
+
+class _Certs implements CertificatesRepository {
+  _Certs(this.count);
+  final int count;
+
+  @override
+  bool get bundledOnly => false;
+
+  @override
+  Future<List<CertificateEntry>> list() async => [
+        for (var i = 0; i < count; i++)
+          CertificateEntry(course: 'C$i', issued: '1 ม.ค. 2569', code: 'X$i'),
+      ];
+
+  @override
+  Future<Uint8List?> downloadPdf(int id) async => null;
 }
