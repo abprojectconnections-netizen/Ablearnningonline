@@ -3,6 +3,7 @@ import 'package:ab_learning_app/features/catalog/data/catalog_models.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
 import 'package:ab_learning_app/features/home/models/home_feed.dart';
 import 'package:ab_learning_app/features/home/presentation/hifi_home_screen.dart';
+import 'package:ab_learning_app/features/home/presentation/home_sample_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -13,13 +14,16 @@ import '../helpers/test_helpers.dart';
 class _CountingCatalog implements CatalogRepository {
   int homeCalls = 0;
 
+  /// What the feed returns; null is "the server could not be read".
+  HomeFeed? feed;
+
   @override
   bool get bundledOnly => false;
 
   @override
   Future<HomeFeed?> homeFeed() async {
     homeCalls++;
-    return null;
+    return feed;
   }
 
   @override
@@ -85,5 +89,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EXPLORE TAB'), findsNothing);
     expect(catalog.homeCalls, 1, reason: 'Home must not reload on tab switch');
+  });
+
+  group('Home without its feed', () {
+    testWidgets('shows a retry, not the demo lessons', (tester) async {
+      final catalog = _CountingCatalog();
+      AppDependencies.catalogRepository = catalog;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(const MaterialApp(home: HifiHomeScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('โหลดหน้าแรกไม่สำเร็จ'), findsOneWidget);
+      expect(find.textContaining(HomeSampleData.continueTitle), findsNothing);
+
+      catalog.feed = const HomeFeed(
+        greetingName: 'Real',
+        continueLearning: [],
+        recommended: [],
+        live: [],
+        careerPathProgressPct: 10,
+      );
+      await tester.tap(find.text('ลองอีกครั้ง'));
+      await tester.pumpAndSettle();
+      expect(find.text('โหลดหน้าแรกไม่สำเร็จ'), findsNothing);
+      expect(catalog.homeCalls, 2);
+    });
+
+    testWidgets('shows no made-up coin balance', (tester) async {
+      final catalog = _CountingCatalog()
+        ..feed = const HomeFeed(
+          greetingName: 'Real',
+          continueLearning: [],
+          recommended: [],
+          live: [],
+          careerPathProgressPct: 0,
+        );
+      AppDependencies.catalogRepository = catalog;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(const MaterialApp(home: HifiHomeScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('🪙'), findsNothing);
+      expect(find.textContaining('2,450'), findsNothing);
+    });
   });
 }

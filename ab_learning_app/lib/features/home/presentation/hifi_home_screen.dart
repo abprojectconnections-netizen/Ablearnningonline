@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/app_state_view.dart';
+
 import '../../../core/di/app_dependencies.dart';
-import '../../catalog/data/catalog_repository.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../../core/router/nav_targets.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
@@ -27,8 +27,12 @@ class HifiHomeScreen extends StatefulWidget {
   State<HifiHomeScreen> createState() => _HifiHomeScreenState();
 }
 
+/// Shown only before the user has loaded (the screen sits behind login).
+const _fallbackName = 'ผู้เรียน';
+
 class _HifiHomeScreenState extends State<HifiHomeScreen> {
   HomeContent? _content;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -37,30 +41,48 @@ class _HifiHomeScreenState extends State<HifiHomeScreen> {
     if (repo.bundledOnly) {
       _content = HomeContent.sample();
     } else {
-      _load(repo);
+      _load();
     }
   }
 
-  /// Falls back to the bundled demo content when the server has nothing
-  /// (signed out, offline, error), so the screen is never blank.
-  Future<void> _load(CatalogRepository repo) async {
-    final feed = await repo.homeFeed();
+  /// A signed-in learner's home comes from `GET /home`. When it cannot be
+  /// read the screen says so and offers a retry, instead of showing the
+  /// mockup's demo lessons (whose "continue" opens a lesson that isn't theirs).
+  Future<void> _load() async {
+    if (_failed) setState(() => _failed = false);
+    HomeContent? content;
+    try {
+      final feed = await AppDependencies.catalogRepository.homeFeed();
+      if (feed != null) content = HomeContent.fromFeed(feed);
+    } on Object catch (e) {
+      debugPrint('home failed to load: $e');
+    }
     if (!mounted) return;
     setState(() {
-      _content =
-          feed == null ? HomeContent.sample() : HomeContent.fromFeed(feed);
+      _content = content;
+      _failed = content == null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final content = _content;
+    if (content == null && _failed) {
+      return Scaffold(
+        body: SafeArea(
+          child: AppStateView.error(
+            message: 'โหลดหน้าแรกไม่สำเร็จ',
+            onRetry: _load,
+          ),
+        ),
+      );
+    }
     if (content == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final user = AppDependencies.authRepository.currentUser;
-    final name = user?.displayName ?? HomeSampleData.userName;
-    final initial = user?.initial ?? HomeSampleData.userInitial;
+    final name = user?.displayName ?? _fallbackName;
+    final initial = user?.initial ?? _fallbackName.characters.first;
     return ResponsiveBuilder(
       mobile: (_) => _HomeMobile(
         name: name,
@@ -517,23 +539,6 @@ class _UserActions extends StatelessWidget {
         ),
         SizedBox(width: gap),
         const NotificationBell(),
-        SizedBox(width: gap),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: AppColors.coinBg,
-            borderRadius: BorderRadius.circular(AppRadius.badge),
-          ),
-          child: Text(
-            '🪙 ${HomeSampleData.coins}',
-            style: AppTypography.base(
-              11,
-              weight: FontWeight.w600,
-              color: AppColors.coinFg,
-              height: 1.2,
-            ),
-          ),
-        ),
         SizedBox(width: gap),
         GestureDetector(
           behavior: HitTestBehavior.opaque,

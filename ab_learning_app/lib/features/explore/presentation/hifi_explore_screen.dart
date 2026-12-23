@@ -29,10 +29,15 @@ class HifiExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<HifiExploreScreen> {
   int _category = 0;
   CourseFilter _filter = const CourseFilter();
-  List<ExploreCategory> _categories = [
-    for (final label in CourseCatalogSample.categories)
-      ExploreCategory(label: label),
-  ];
+
+  /// The demo's labels offline; on the API, filled by `_loadCategories`
+  /// (chips without a server slug would filter nothing).
+  late List<ExploreCategory> _categories = _repo.bundledOnly
+      ? [
+          for (final label in CourseCatalogSample.categories)
+            ExploreCategory(label: label),
+        ]
+      : const [];
   List<CatalogCourse>? _courses;
   bool _failed = false;
 
