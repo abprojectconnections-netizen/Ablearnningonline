@@ -84,16 +84,16 @@ void main() {
     });
   });
 
-  testWidgets('settings switches toggle in memory', (tester) async {
+  testWidgets('settings shows no switches without a feature behind them',
+      (tester) async {
     useViewport(tester, mobileSize);
     await tester.pumpWidget(_app('/settings'));
     await tester.pumpAndSettle();
 
-    final first = find.byType(Switch).first;
-    final before = tester.widget<Switch>(first).value;
-    await tester.tap(first);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(first).value, !before);
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('Push notification'), findsNothing);
+    expect(find.text('ไทย'), findsOneWidget);
+    expect(find.text('0.1.0'), findsOneWidget);
   });
 
   testWidgets('community feed renders posts', (tester) async {
