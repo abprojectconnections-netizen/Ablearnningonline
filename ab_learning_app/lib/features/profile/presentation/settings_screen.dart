@@ -5,30 +5,32 @@ import '../../../core/theme/typography.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/sub_page_scaffold.dart';
 
-/// Settings. Values live in memory only.
-/// TODO(api): persist preferences (no settings endpoint in 05-openapi.yaml).
-class SettingsScreen extends StatefulWidget {
+/// The app's version, as in pubspec.yaml. Builds can override it with
+/// `--dart-define=APP_VERSION=...`.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
+
+/// Settings: what the app actually supports today.
+///
+/// The mockup also had switches for push notifications, a weekly progress
+/// e-mail, autoplaying the next lesson and Wi-Fi-only downloads. None of
+/// those features exist yet (no push provider, no weekly e-mail, no real
+/// video playback or offline downloads), so their switches changed nothing
+/// and were removed. Add each back together with its feature.
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool _push = true;
-  bool _email = false;
-  bool _autoplay = true;
-  bool _wifiOnly = true;
-
-  Widget _switchRow(
-      String label, String hint, bool value, ValueChanged<bool> onChanged) {
-    return SwitchListTile(
-      title: Text(label),
-      subtitle: Text(hint),
-      value: value,
-      onChanged: onChanged,
-    );
-  }
+  Widget _row(String label, String value) => AppCard(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: AppTypography.base(13, weight: FontWeight.w600)),
+            Text(
+              value,
+              style: AppTypography.base(13, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -36,58 +38,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: 'Settings',
       activeRoute: '/settings',
       children: [
-        const SectionLabel('การแจ้งเตือน'),
-        AppCard.list(
-          child: Column(
-            children: [
-              _switchRow('Push notification', 'เตือนบทเรียนและไลฟ์สด', _push,
-                  (v) => setState(() => _push = v)),
-              const Divider(height: 1),
-              _switchRow('อีเมลสรุปรายสัปดาห์', 'ความคืบหน้าและคอร์สแนะนำ',
-                  _email, (v) => setState(() => _email = v)),
-            ],
-          ),
-        ),
-        const SectionLabel('การเรียน'),
-        AppCard.list(
-          child: Column(
-            children: [
-              _switchRow('เล่นบทถัดไปอัตโนมัติ', 'ต่อวิดีโอเมื่อจบบทเรียน',
-                  _autoplay, (v) => setState(() => _autoplay = v)),
-              const Divider(height: 1),
-              _switchRow('ดาวน์โหลดผ่าน Wi-Fi เท่านั้น', 'ประหยัดแพ็กเกจเน็ต',
-                  _wifiOnly, (v) => setState(() => _wifiOnly = v)),
-            ],
-          ),
-        ),
         const SectionLabel('ทั่วไป'),
-        AppCard(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('ภาษา',
-                  style: AppTypography.base(13, weight: FontWeight.w600)),
-              Text(
-                'ไทย',
-                style: AppTypography.base(13, color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
+        _row('ภาษา', 'ไทย'),
         const SizedBox(height: 8),
-        AppCard(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('เวอร์ชันแอป',
-                  style: AppTypography.base(13, weight: FontWeight.w600)),
-              Text(
-                '1.0.0',
-                style: AppTypography.base(13, color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
+        _row('เวอร์ชันแอป', appVersion),
       ],
     );
   }
