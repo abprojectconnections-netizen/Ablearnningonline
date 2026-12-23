@@ -10,23 +10,6 @@ import '../../../core/widgets/app_tiles.dart';
 import '../../../core/widgets/inline_banner.dart';
 import '../../../core/widgets/status_labels.dart';
 
-class InstructorDraft {
-  InstructorDraft(
-      {required this.title,
-      required this.category,
-      required this.description,
-      this.status = 'Draft'});
-  final String title;
-  final String category;
-  final String description;
-  String status;
-  final DateTime createdAt = DateTime.now();
-}
-
-class InstructorDemoStore {
-  static final drafts = <InstructorDraft>[];
-}
-
 class InstructorCreateCourseScreen extends ConsumerStatefulWidget {
   const InstructorCreateCourseScreen({super.key});
 

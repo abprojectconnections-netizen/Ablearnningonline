@@ -279,4 +279,27 @@ void main() {
     );
     expect(find.byType(QuizScreen), findsOneWidget);
   });
+
+  testWidgets('a result without skill scores shows no made-up breakdown',
+      (t) async {
+    await t.pumpWidget(
+      const MaterialApp(
+        home: QuizResultScreen(
+          result: QuizAttemptResult(
+            correctCount: 2,
+            totalCount: 2,
+            selectedAnswers: [0, 1],
+            skills: [],
+          ),
+          questions: [],
+          lessonId: '7',
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    expect(find.text('ตอบถูก 2/2 ข้อ'), findsOneWidget);
+    expect(find.text('วิเคราะห์ทักษะ'), findsNothing);
+    expect(find.text('Widgets & Layout'), findsNothing);
+  });
 }

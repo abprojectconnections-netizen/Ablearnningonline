@@ -78,13 +78,6 @@ class SkillScore {
   const SkillScore({required this.skill, required this.percent});
 }
 
-class ChatMessage {
-  final String text;
-  final bool fromUser;
-
-  const ChatMessage({required this.text, required this.fromUser});
-}
-
 /// Result of a completed quiz attempt, built client-side from mock data.
 /// Shape mirrors `quiz_attempts` in `05-openapi.yaml` so swapping in
 /// `POST /api/v1/quizzes/{id}/submit` later only touches the data source.

@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/radius.dart';
 import '../../../core/theme/typography.dart';
-import '../../../data/mock/mock_repository.dart';
 import '../../../data/mock/models.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/hifi_button.dart';
@@ -93,6 +92,7 @@ class QuizResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final percent = result.scorePercent;
     final isPass = result.isPass;
+    final skills = result.skills ?? const <SkillScore>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -146,10 +146,14 @@ class QuizResultScreen extends StatelessWidget {
                       : StatusPillVariant.error,
                 ),
               ),
-              const SizedBox(height: 28),
-              const Text('วิเคราะห์ทักษะ', style: AppTypography.sectionTitle),
-              const SizedBox(height: 12),
-              ...(result.skills ?? MockRepository.skillBreakdown).map(
+              // Per-skill scores come from the server's grading; a quiz
+              // without them (or the offline demo) shows no breakdown.
+              if (skills.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                const Text('วิเคราะห์ทักษะ', style: AppTypography.sectionTitle),
+                const SizedBox(height: 12),
+              ],
+              ...skills.map(
                 (skill) => Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Column(

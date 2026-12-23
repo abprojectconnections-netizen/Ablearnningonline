@@ -1,4 +1,5 @@
 import 'package:ab_learning_app/features/auth/presentation/forgot_password_screen.dart';
+import 'package:ab_learning_app/core/widgets/app_chip.dart';
 import 'package:ab_learning_app/features/auth/presentation/interests_screen.dart';
 import 'package:ab_learning_app/features/auth/presentation/hifi_login_screen.dart';
 import 'package:ab_learning_app/features/auth/presentation/onboarding_screen.dart';
@@ -73,5 +74,18 @@ void main() {
     await tester.tap(find.text('Upskill'));
     await tester.pump();
     expect(find.text('Start Learning'), findsOneWidget);
+  });
+
+  testWidgets('interests start with nothing picked for the user',
+      (tester) async {
+    useViewport(tester, desktopSize);
+
+    await tester.pumpWidget(const MaterialApp(home: InterestsScreen()));
+    final active = tester
+        .widgetList<AppChip>(find.byType(AppChip))
+        .where((c) => c.active)
+        .map((c) => c.label)
+        .toList();
+    expect(active, ['Beginner']);
   });
 }
