@@ -8,8 +8,8 @@ import '../../../core/widgets/hifi_button.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/auth_scaffold.dart';
 
-// TODO(api): options come from `skills` / preferences; chips below are the
-// mockup's content. Initial selection also mirrors the mockup.
+// The choices offered at sign-up. Nothing is picked for the user: only what
+// they tap is saved with `savePreferences` (level defaults to Beginner).
 const _interestsMobile = [
   'Programming',
   'AI',
@@ -33,9 +33,9 @@ class InterestsScreen extends StatefulWidget {
 }
 
 class _InterestsScreenState extends State<InterestsScreen> {
-  final Set<String> _interests = {'Programming', 'AI'};
+  final Set<String> _interests = {};
   String _level = 'Beginner';
-  final Set<String> _goals = {'Get a Job'};
+  final Set<String> _goals = {};
 
   void _toggle(Set<String> set, String value) {
     setState(() {
