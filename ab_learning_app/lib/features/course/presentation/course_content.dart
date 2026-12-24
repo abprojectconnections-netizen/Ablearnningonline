@@ -79,6 +79,29 @@ class CourseContent {
     );
   }
 
+  /// The same course for a learner who owns it: every lesson opens, so no
+  /// row is locked. The public curriculum only sends a video for previews.
+  CourseContent unlocked() => CourseContent(
+        title: title,
+        metaMobile: metaMobile,
+        metaDesktop: metaDesktop,
+        priceLabel: priceLabel,
+        oldPriceLabel: oldPriceLabel,
+        discountPercent: discountPercent,
+        outcomes: outcomes,
+        infoLines: infoLines,
+        lessons: [
+          for (final l in lessons)
+            CourseLessonRow(
+              lessonId: l.lessonId,
+              prefix: l.locked ? '▶' : l.prefix,
+              title: l.title,
+              duration: l.duration,
+              isQuiz: l.isQuiz,
+            ),
+        ],
+      );
+
   /// Built from the server. The API has no "what you will learn" list, so
   /// [outcomes] stays empty and the screen hides that section.
   factory CourseContent.fromApi(
