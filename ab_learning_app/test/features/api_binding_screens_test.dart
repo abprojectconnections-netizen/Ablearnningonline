@@ -5,6 +5,8 @@ import 'package:ab_learning_app/features/course/presentation/curriculum_screen.d
 import 'package:ab_learning_app/features/course/presentation/hifi_course_detail_screen.dart';
 import 'package:ab_learning_app/features/course/presentation/hifi_video_player_screen.dart';
 import 'package:ab_learning_app/features/home/models/home_feed.dart';
+import 'package:ab_learning_app/features/learn/data/learn_repository.dart';
+import 'package:ab_learning_app/features/learn/presentation/learn_sample_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -270,4 +272,62 @@ void main() {
       expect(find.textContaining('บทเรียนที่เรียนจบ'), findsOneWidget);
     });
   });
+
+  group('Player sidebar on desktop', () {
+    testWidgets('shows the real course, progress and lessons', (tester) async {
+      AppDependencies.learnRepository = _FakeLearn(progress: 0.25);
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server Course'), findsOneWidget);
+      expect(find.text('25% เสร็จแล้ว'), findsOneWidget);
+      expect(find.text('▶ Server Lesson One'), findsOneWidget);
+      expect(find.text('Server Lesson Two'), findsWidgets);
+      expect(find.text('1:00'), findsOneWidget);
+      // None of the mockup's sidebar or its dead tabs.
+      expect(find.text('Go Backend Professional'), findsNothing);
+      expect(find.text('68% เสร็จแล้ว'), findsNothing);
+      expect(find.text('🔒 Production Deployment'), findsNothing);
+      expect(find.text('18:02'), findsNothing);
+      expect(find.text('Transcript'), findsNothing);
+
+      await tester.tap(find.text('Server Lesson Two').last);
+      await tester.pumpAndSettle();
+      expect(find.text('▶ Server Lesson Two'), findsOneWidget);
+    });
+
+    testWidgets('leaves progress out when it cannot be read', (tester) async {
+      AppDependencies.learnRepository = _FakeLearn(fail: true);
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server Course'), findsOneWidget);
+      expect(find.textContaining('เสร็จแล้ว'), findsNothing);
+      expect(find.text('▶ Server Lesson One'), findsOneWidget);
+    });
+  });
+}
+
+class _FakeLearn implements LearnRepository {
+  _FakeLearn({this.progress = 0, this.fail = false});
+  final double progress;
+  final bool fail;
+
+  @override
+  bool get bundledOnly => false;
+
+  @override
+  Future<List<EnrolledCourse>> enrolled() async {
+    if (fail) throw Exception('offline');
+    return [
+      EnrolledCourse(
+        id: '7',
+        title: 'Server Course',
+        progress: progress,
+        gradient: const LinearGradient(colors: [Colors.blue, Colors.indigo]),
+      ),
+    ];
+  }
 }
