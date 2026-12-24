@@ -83,6 +83,120 @@ void main() {
 
       expect(backend.last.headers['Authorization'], 'Bearer tok-1');
     });
+
+    // The Go middleware's answer to an expired access token.
+    const expired = FakeReply({'error': 'invalid or expired token'}, 401);
+
+    test('refreshes an expired session once and retries the request', () async {
+      final tokens = MemoryTokenStore();
+      await tokens.save(accessToken: 'old-access', refreshToken: 'old-refresh');
+      var homeCalls = 0;
+      backend
+        ..on('GET', '/home', (request) {
+          homeCalls++;
+          return request.headers['Authorization'] == 'Bearer old-access'
+              ? expired
+              : const FakeReply({'ok': true});
+        })
+        ..reply('POST', '/auth/refresh', {
+          'access_token': 'new-access',
+          'refresh_token': 'new-refresh',
+        });
+
+      expect(await backend.client(tokens: tokens).getHome(), {'ok': true});
+      expect(homeCalls, 2);
+      final refresh = backend.sent('POST', '/auth/refresh');
+      expect(refresh, hasLength(1));
+      expect(FakeBackend.bodyOf(refresh.single), {
+        'refresh_token': 'old-refresh',
+      });
+      expect(await tokens.readAccessToken(), 'new-access');
+      expect(await tokens.readRefreshToken(), 'new-refresh');
+    });
+
+    test('keeps "Remember me" off when it refreshes', () async {
+      final tokens = _SessionOnlyStore();
+      await tokens.save(accessToken: 'old', refreshToken: 'r', persist: false);
+      backend
+        ..on(
+            'GET',
+            '/home',
+            (r) => r.headers['Authorization'] == 'Bearer old'
+                ? expired
+                : const FakeReply({'ok': true}))
+        ..reply('POST', '/auth/refresh', {'access_token': 'new'});
+
+      await backend.client(tokens: tokens).getHome();
+
+      expect(tokens.savedPersist, [false, false]);
+      expect(await tokens.readRefreshToken(), 'r');
+    });
+
+    test('does not refresh after a failed login', () async {
+      final tokens = MemoryTokenStore();
+      await tokens.save(accessToken: 'stale', refreshToken: 'refresh');
+      backend.reply(
+        'POST',
+        '/auth/login',
+        {'code': 'INVALID_CREDENTIALS', 'message': 'bad'},
+        401,
+      );
+
+      await expectLater(
+        backend.client(tokens: tokens).login(identifier: 'x', password: 'y'),
+        throwsA(isA<RestException>()),
+      );
+      expect(backend.sent('POST', '/auth/refresh'), isEmpty);
+    });
+
+    test('does not refresh a request sent without a token', () async {
+      backend.on('GET', '/home', (_) => expired);
+
+      await expectLater(
+        backend.client().getHome(),
+        throwsA(isA<RestException>()),
+      );
+      expect(backend.sent('POST', '/auth/refresh'), isEmpty);
+    });
+
+    test('shares one refresh between concurrent expired requests', () async {
+      final tokens = MemoryTokenStore();
+      await tokens.save(accessToken: 'old-access', refreshToken: 'refresh');
+      backend
+        ..on(
+            'GET',
+            '/home',
+            (r) => r.headers['Authorization'] == 'Bearer old-access'
+                ? expired
+                : const FakeReply({'ok': true}))
+        ..reply('POST', '/auth/refresh', {
+          'access_token': 'new-access',
+          'refresh_token': 'new-refresh',
+        });
+      final api = backend.client(tokens: tokens);
+
+      final responses = await Future.wait([api.getHome(), api.getHome()]);
+
+      expect(responses, everyElement({'ok': true}));
+      expect(backend.sent('POST', '/auth/refresh'), hasLength(1));
+    });
+
+    test('clears the session when the refresh token is rejected', () async {
+      final tokens = MemoryTokenStore();
+      await tokens.save(accessToken: 'old-access', refreshToken: 'expired');
+      backend
+        ..on('GET', '/home', (_) => expired)
+        ..reply(
+            'POST', '/auth/refresh', {'error': 'invalid refresh token'}, 401);
+
+      await expectLater(
+        backend.client(tokens: tokens).getHome(),
+        throwsA(isA<RestException>()),
+      );
+      expect(await tokens.readAccessToken(), isNull);
+      expect(await tokens.readRefreshToken(), isNull);
+      expect(backend.sent('GET', '/home'), hasLength(1));
+    });
   });
 
   group('dashboards', () {
@@ -461,4 +575,28 @@ void main() {
       expect(backend.requests, hasLength(calls.length));
     });
   });
+}
+
+/// Records the "Remember me" choice of every save.
+class _SessionOnlyStore extends MemoryTokenStore {
+  final savedPersist = <bool>[];
+  bool _persist = true;
+
+  @override
+  Future<void> save({
+    required String accessToken,
+    String? refreshToken,
+    bool persist = true,
+  }) {
+    savedPersist.add(persist);
+    _persist = persist;
+    return super.save(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      persist: persist,
+    );
+  }
+
+  @override
+  Future<bool> persists() async => _persist;
 }

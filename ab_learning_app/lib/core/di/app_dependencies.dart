@@ -53,20 +53,20 @@ class AppDependencies {
   static RestClient get apiClient =>
       _client ??= RestClient(tokenStore: SecureTokenStore());
 
-  static AccountRepository get authRepository => _auth ??= ApiConfig.useMockAuth
+  static AccountRepository get authRepository => _auth ??= ApiConfig.useMockApi
       ? MockAccountRepository()
       : ApiAccountRepository(apiClient);
 
   static set authRepository(AccountRepository value) => _auth = value;
 
-  static TutorRepository get tutorRepository => _tutor ??= ApiConfig.useMockAuth
+  static TutorRepository get tutorRepository => _tutor ??= ApiConfig.useMockApi
       ? MockTutorRepository()
       : ApiTutorRepository(apiClient);
 
   static set tutorRepository(TutorRepository value) => _tutor = value;
 
   static CatalogRepository get catalogRepository =>
-      _catalog ??= ApiConfig.useMockAuth
+      _catalog ??= ApiConfig.useMockApi
           ? const OfflineCatalogRepository()
           : ApiCatalogRepository(apiClient);
 
@@ -79,14 +79,14 @@ class AppDependencies {
   static set paymentPageOpener(PaymentPageOpener value) => _paymentPage = value;
 
   static OrdersRepository get ordersRepository =>
-      _orders ??= ApiConfig.useMockAuth
+      _orders ??= ApiConfig.useMockApi
           ? const OfflineOrdersRepository()
           : ApiOrdersRepository(apiClient);
 
   static set ordersRepository(OrdersRepository value) => _orders = value;
 
   static NotificationsRepository get notificationsRepository =>
-      _notifications ??= ApiConfig.useMockAuth
+      _notifications ??= ApiConfig.useMockApi
           ? const OfflineNotificationsRepository()
           : ApiNotificationsRepository(apiClient);
 
@@ -94,27 +94,27 @@ class AppDependencies {
       _notifications = value;
 
   static WalletRepository get walletRepository =>
-      _wallet ??= ApiConfig.useMockAuth
+      _wallet ??= ApiConfig.useMockApi
           ? const OfflineWalletRepository()
           : ApiWalletRepository(apiClient);
 
   static set walletRepository(WalletRepository value) => _wallet = value;
 
   static ReviewsRepository get reviewsRepository =>
-      _reviews ??= ApiConfig.useMockAuth
+      _reviews ??= ApiConfig.useMockApi
           ? const OfflineReviewsRepository()
           : ApiReviewsRepository(apiClient);
 
   static set reviewsRepository(ReviewsRepository value) => _reviews = value;
 
-  static LearnRepository get learnRepository => _learn ??= ApiConfig.useMockAuth
+  static LearnRepository get learnRepository => _learn ??= ApiConfig.useMockApi
       ? const OfflineLearnRepository()
       : ApiLearnRepository(apiClient);
 
   static set learnRepository(LearnRepository value) => _learn = value;
 
   static ExploreRepository get exploreRepository =>
-      _explore ??= ApiConfig.useMockAuth
+      _explore ??= ApiConfig.useMockApi
           ? const OfflineExploreRepository()
           : ApiExploreRepository(apiClient);
 
@@ -128,7 +128,7 @@ class AppDependencies {
   static set quizRepository(QuizRepository value) => _quiz = value;
 
   static CertificatesRepository get certificatesRepository =>
-      _certificates ??= ApiConfig.useMockAuth
+      _certificates ??= ApiConfig.useMockApi
           ? const OfflineCertificatesRepository()
           : ApiCertificatesRepository(apiClient);
 
@@ -136,42 +136,42 @@ class AppDependencies {
       _certificates = value;
 
   static CommunityRepository get communityRepository =>
-      _community ??= ApiConfig.useMockAuth
+      _community ??= ApiConfig.useMockApi
           ? const OfflineCommunityRepository()
           : ApiCommunityRepository(apiClient);
 
   static set communityRepository(CommunityRepository value) =>
       _community = value;
 
-  static LiveRepository get liveRepository => _live ??= ApiConfig.useMockAuth
+  static LiveRepository get liveRepository => _live ??= ApiConfig.useMockApi
       ? const OfflineLiveRepository()
       : ApiLiveRepository(apiClient);
 
   static set liveRepository(LiveRepository value) => _live = value;
 
   static PortfolioRepository get portfolioRepository =>
-      _portfolio ??= ApiConfig.useMockAuth
+      _portfolio ??= ApiConfig.useMockApi
           ? const OfflinePortfolioRepository()
           : ApiPortfolioRepository(apiClient);
 
   static set portfolioRepository(PortfolioRepository value) =>
       _portfolio = value;
 
-  static JobsRepository get jobsRepository => _jobs ??= ApiConfig.useMockAuth
+  static JobsRepository get jobsRepository => _jobs ??= ApiConfig.useMockApi
       ? const OfflineJobsRepository()
       : ApiJobsRepository(apiClient);
 
   static set jobsRepository(JobsRepository value) => _jobs = value;
 
   static CareerRepository get careerRepository =>
-      _career ??= ApiConfig.useMockAuth
+      _career ??= ApiConfig.useMockApi
           ? const OfflineCareerRepository()
           : ApiCareerRepository(apiClient);
 
   static set careerRepository(CareerRepository value) => _career = value;
 
   static AdminSettingsRepository get adminSettingsRepository =>
-      _adminSettings ??= ApiConfig.useMockAuth
+      _adminSettings ??= ApiConfig.useMockApi
           ? const OfflineAdminSettingsRepository()
           : ApiAdminSettingsRepository(apiClient);
 
@@ -179,21 +179,21 @@ class AppDependencies {
       _adminSettings = value;
 
   static TalentRepository get talentRepository =>
-      _talent ??= ApiConfig.useMockAuth
+      _talent ??= ApiConfig.useMockApi
           ? const OfflineTalentRepository()
           : ApiTalentRepository(apiClient);
 
   static set talentRepository(TalentRepository value) => _talent = value;
 
   static PayoutsRepository get payoutsRepository =>
-      _payouts ??= ApiConfig.useMockAuth
+      _payouts ??= ApiConfig.useMockApi
           ? const OfflinePayoutsRepository()
           : ApiPayoutsRepository(apiClient);
 
   static set payoutsRepository(PayoutsRepository value) => _payouts = value;
 
   static AssignmentsRepository get assignmentsRepository =>
-      _assignments ??= ApiConfig.useMockAuth
+      _assignments ??= ApiConfig.useMockApi
           ? const OfflineAssignmentsRepository()
           : ApiAssignmentsRepository(apiClient);
 

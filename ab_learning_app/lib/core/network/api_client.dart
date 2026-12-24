@@ -5,8 +5,9 @@
 ///   default for normal app builds.
 /// - [MockApiClient] — in-memory fixtures for isolated demos and tests.
 ///
-/// Select the mock client with `--dart-define=USE_MOCK_API=true`; no feature
-/// code needs to change because both implementations return
+/// `USE_MOCK_API=true` (see `ApiConfig.useMockApi`) selects the in-memory
+/// implementation for demos and tests, together with the feature
+/// repositories' offline stand-ins. Both implementations return
 /// the same plain `Map<String, dynamic>` JSON shape described in the
 /// OpenAPI spec.
 abstract class ApiClient {

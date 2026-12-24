@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/navigation/role_menus.dart';
 import '../../../core/format/baht.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
-import '../../../core/widgets/role_switcher_sheet.dart';
+import '../../../core/widgets/role_account_action.dart';
 import '../../../data/mock/current_user.dart';
 import '../../../data/mock/models.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -25,13 +26,7 @@ class CorporateDashboardScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.swap_horiz),
-            tooltip: 'สลับบทบาท',
-            onPressed: () => showRoleSwitcherSheet(context),
-          ),
-        ],
+        actions: const [RoleAccountAction()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -112,13 +107,17 @@ class CorporateDashboardScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 16),
-          AppButton.secondary(
-            icon: Icons.add,
-            label: 'สร้างเส้นทางการเรียน',
-            onPressed: () => context.go('/corporate/learning-paths'),
-            expand: true,
-          ),
+          // Only a corporate admin may create paths (the API refuses a
+          // manager, and the paths page offers create to admins only).
+          if (CurrentUser.role == AppRole.corpAdmin) ...[
+            const SizedBox(height: 16),
+            AppButton.secondary(
+              icon: Icons.add,
+              label: 'สร้างเส้นทางการเรียน',
+              onPressed: () => context.go('/corporate/learning-paths'),
+              expand: true,
+            ),
+          ],
         ],
       ),
     );
