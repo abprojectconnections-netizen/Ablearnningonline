@@ -55,7 +55,7 @@ Future<Map<String, String>> _figures(WidgetTester t, Widget screen) async {
 
 void main() {
   const screens = <String, (Widget, String?)>{
-    'admin': (AdminDashboardScreen(), 'รายได้แพลตฟอร์ม'),
+    'admin': (AdminDashboardScreen(), 'ยอดรับชำระสุทธิ'),
     'instructor': (InstructorDashboardScreen(), 'รายได้'),
     'instructor revenue': (InstructorRevenueScreen(), 'ยอดขายรวม'),
     'corporate': (CorporateDashboardScreen(), 'งบฝึกอบรมคงเหลือ'),

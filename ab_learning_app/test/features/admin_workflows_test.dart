@@ -283,46 +283,61 @@ void main() {
     late FakeBackend backend;
     late List<Map<String, Object?>> payments;
 
+    // The shape `GET /admin/payments` returns (internal/admin/model.go).
+    Map<String, Object?> payment(
+            int id, String code, String email, num amount, String status,
+            {num refunded = 0}) =>
+        {
+          'id': id,
+          'order_code': code,
+          'user_email': email,
+          'amount': amount,
+          'refunded_amount': refunded,
+          'method': 'card',
+          'status': status,
+          'order_status': refunded >= amount && refunded > 0
+              ? 'refunded'
+              : (status == 'success' ? 'paid' : 'pending'),
+        };
+
     setUp(() {
       backend = FakeBackend();
       payments = [
-        {
-          'id': 2,
-          'reference': 'PAY-2',
-          'customer_name': 'Ann',
-          'amount': 1290,
-          'status': 'paid',
-        },
-        {
-          'id': 3,
-          'reference': 'PAY-3',
-          'user_email': 'ben@ablearning.co',
-          'amount': 590,
-          'status': 'refunded',
-        },
+        payment(2, 'ORD-0002', 'ann@ablearning.co', 1290, 'success'),
+        payment(3, 'ORD-0003', 'ben@ablearning.co', 590, 'success',
+            refunded: 590),
+        payment(4, 'ORD-0004', 'malee@example.com', 990, 'pending'),
       ];
       backend
         ..on('GET', '/admin/payments', (_) => FakeReply(payments))
         ..on('POST', '/admin/payments/2/refund', (_) {
-          payments[0] = {...payments[0], 'status': 'refunded'};
-          return FakeReply(payments[0]);
+          payments[0] = payment(
+              2, 'ORD-0002', 'ann@ablearning.co', 1290, 'success',
+              refunded: 1290);
+          return const FakeReply({'status': 'processed'});
         });
     });
 
-    testWidgets('refund asks first, then refunds and reloads', (t) async {
+    testWidgets('shows order code and buyer; refund asks first', (t) async {
       await _pump(t, backend, const AdminPaymentsScreen());
 
-      expect(find.text('รายการชำระเงิน 2 รายการ'), findsOneWidget);
-      expect(find.text('Ann · ฿1,290 · ชำระแล้ว'), findsOneWidget);
+      expect(find.text('รายการชำระเงิน 3 รายการ'), findsOneWidget);
+      expect(find.text('ORD-0002'), findsOneWidget);
+      expect(
+          find.text('ann@ablearning.co · ฿1,290 · ชำระแล้ว'), findsOneWidget);
       expect(
           find.text('ben@ablearning.co · ฿590 · คืนเงินแล้ว'), findsOneWidget);
-      // Already refunded payments cannot be refunded again.
-      expect(find.text('คืนเงินแล้ว'), findsOneWidget);
+      expect(find.text('malee@example.com · ฿990 · รอชำระ'), findsOneWidget);
+      // Only the paid, not yet refunded payment offers a refund.
       expect(find.widgetWithText(TextButton, 'คืนเงิน'), findsOneWidget);
 
       await t.tap(find.widgetWithText(TextButton, 'คืนเงิน'));
       await t.pumpAndSettle();
-      expect(find.text('คืนเงิน ฿1,290 ให้ Ann?'), findsOneWidget);
+      expect(
+        find.text(
+            'คืนเงิน ฿1,290 ของคำสั่งซื้อ ORD-0002 ให้ ann@ablearning.co?'),
+        findsOneWidget,
+      );
       await t.tap(find.text('ยกเลิก'));
       await t.pumpAndSettle();
       expect(backend.sent('POST', '/admin/payments/2/refund'), isEmpty);
@@ -338,7 +353,25 @@ void main() {
         ),
         {'reason': 'Refunded by administrator'},
       );
+      expect(find.widgetWithText(TextButton, 'คืนเงิน'), findsNothing);
       expect(find.text('คืนเงินแล้ว'), findsNWidgets(2));
+    });
+
+    testWidgets('a partial refund offers only what is left', (t) async {
+      payments
+        ..clear()
+        ..add(payment(5, 'ORD-0005', 'c@ablearning.co', 1000, 'success',
+            refunded: 400));
+      await _pump(t, backend, const AdminPaymentsScreen());
+
+      expect(find.text('c@ablearning.co · ฿1,000 · ชำระแล้ว (คืนแล้ว ฿400)'),
+          findsOneWidget);
+      await t.tap(find.widgetWithText(TextButton, 'คืนเงิน'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('คืนเงิน ฿600 ของคำสั่งซื้อ ORD-0005 ให้ c@ablearning.co?'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a failed refund is reported and nothing changes', (t) async {
@@ -356,7 +389,7 @@ void main() {
       await t.pumpAndSettle();
 
       expect(find.text('คืนเงินไม่สำเร็จ: gateway timeout'), findsOneWidget);
-      expect(find.text('คืนเงินแล้ว'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'คืนเงิน'), findsOneWidget);
     });
 
     testWidgets('load error with retry, then an empty list', (t) async {

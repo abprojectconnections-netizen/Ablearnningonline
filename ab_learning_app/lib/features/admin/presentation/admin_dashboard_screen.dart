@@ -43,8 +43,10 @@ class AdminDashboardScreen extends ConsumerWidget {
               KpiStat(
                   label: 'คอร์สรอตรวจ',
                   value: '${data['courses_pending'] ?? 0}'),
+              // Payments received minus refunds; the instructors' share is
+              // still in it, so it is not the platform's own revenue.
               KpiStat(
-                  label: 'รายได้แพลตฟอร์ม',
+                  label: 'ยอดรับชำระสุทธิ',
                   value: formatBahtJson(data['revenue'])),
               KpiStat(
                   label: 'รายงานที่ยังไม่ปิด',
