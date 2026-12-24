@@ -335,8 +335,9 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
         context: context,
         builder: (context) => AlertDialog(
               title: const Text('ยืนยันคืนเงิน'),
+              // Name the order and the buyer, so the right payment is refunded.
               content: Text(
-                  'คืนเงิน ${formatBahtJson(payment['amount'])} ให้ ${payment['customer_name'] ?? payment['customer'] ?? 'ลูกค้า'}?'),
+                  'คืนเงิน ${formatBahtJson(_refundable(payment))} ของคำสั่งซื้อ ${_orderLabel(payment)} ให้ ${payment['user_email'] ?? '-'}?'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -387,21 +388,48 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
                             child: ListTile(
                               leading:
                                   const AppIconBox(Icons.receipt_long_outlined),
-                              title: Text(
-                                  '${payment['reference'] ?? payment['id'] ?? 'รายการ'}'),
+                              title: Text(_orderLabel(payment)),
                               subtitle: Text(
-                                  '${payment['customer_name'] ?? payment['customer'] ?? payment['user_email'] ?? ''} · ${formatBahtJson(payment['amount'])} · ${paymentStatusLabel('${payment['status'] ?? ''}')}'),
-                              trailing: payment['status'] == 'refunded'
+                                  '${payment['user_email'] ?? '-'} · ${formatBahtJson(payment['amount'])} · ${_statusLabel(payment)}'),
+                              trailing: _fullyRefunded(payment)
                                   ? const StatusPill(
                                       label: 'คืนเงินแล้ว',
                                       variant: StatusPillVariant.neutral)
-                                  : TextButton(
-                                      onPressed: () => _refund(payment),
-                                      child: const Text('คืนเงิน')),
+                                  : _refundable(payment) > 0
+                                      ? TextButton(
+                                          onPressed: () => _refund(payment),
+                                          child: const Text('คืนเงิน'))
+                                      : null,
                             ),
                           ),
                       ]),
       );
+}
+
+/// The order code from `GET /admin/payments`, or the payment id.
+String _orderLabel(Map<String, dynamic> p) {
+  final code = p['order_code'];
+  return code is String && code.isNotEmpty ? code : 'รายการ #${p['id']}';
+}
+
+double _num(Object? v) => v is num ? v.toDouble() : 0;
+
+/// What is left to refund. Only a successful payment can be refunded (the
+/// API answers 409 otherwise); a payment stays `success` after a refund, so
+/// `refunded_amount` says how much is already back.
+double _refundable(Map<String, dynamic> p) => p['status'] == 'success'
+    ? (_num(p['amount']) - _num(p['refunded_amount'])).clamp(0, double.infinity)
+    : 0;
+
+bool _fullyRefunded(Map<String, dynamic> p) =>
+    _num(p['refunded_amount']) > 0 &&
+    _num(p['refunded_amount']) >= _num(p['amount']) - 1e-9;
+
+String _statusLabel(Map<String, dynamic> p) {
+  if (_fullyRefunded(p)) return paymentStatusLabel('refunded');
+  final label = paymentStatusLabel('${p['status'] ?? ''}');
+  final refunded = _num(p['refunded_amount']);
+  return refunded > 0 ? '$label (คืนแล้ว ${formatBahtJson(refunded)})' : label;
 }
 
 class _RejectReasonDialog extends StatefulWidget {
