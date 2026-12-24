@@ -21,6 +21,10 @@ class _FakeCatalog implements CatalogRepository {
   /// When set, every read fails like a dropped connection.
   bool offline = false;
 
+  /// When set, the second lesson is not a preview and has no video, the way
+  /// the public curriculum sends a paid lesson.
+  bool lockSecond = false;
+
   @override
   bool get bundledOnly => false;
 
@@ -43,12 +47,12 @@ class _FakeCatalog implements CatalogRepository {
       : null;
 
   @override
-  Future<List<CatalogSection>?> curriculum(String courseId) async => const [
+  Future<List<CatalogSection>?> curriculum(String courseId) async => [
         CatalogSection(
           id: 1,
           title: 'Intro',
           lessons: [
-            CatalogLesson(
+            const CatalogLesson(
               id: 11,
               title: 'Server Lesson One',
               durationSeconds: 90,
@@ -58,7 +62,7 @@ class _FakeCatalog implements CatalogRepository {
               id: 12,
               title: 'Server Lesson Two',
               durationSeconds: 60,
-              isPreview: true,
+              isPreview: !lockSecond,
             ),
           ],
         ),
@@ -129,6 +133,7 @@ void main() {
   setUp(() {
     catalog = _FakeCatalog();
     AppDependencies.catalogRepository = catalog;
+    AppDependencies.learnRepository = _FakeLearn(owned: false);
   });
 
   group('Course detail', () {
@@ -176,6 +181,77 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Go Backend Professional'), findsOneWidget);
+    });
+  });
+
+  group('Course detail for a course already bought', () {
+    testWidgets('a guest or non-owner still sees the buy button and locks',
+        (tester) async {
+      catalog.lockSecond = true;
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('ซื้อคอร์สนี้เลย'), findsOneWidget);
+      expect(find.textContaining('🔒'), findsOneWidget);
+      expect(find.textContaining('คุณซื้อคอร์สนี้แล้ว'), findsNothing);
+    });
+
+    testWidgets('mobile: an owner who has not started gets เริ่มเรียน',
+        (tester) async {
+      catalog.lockSecond = true;
+      AppDependencies.learnRepository = _FakeLearn(
+        resumeRoute: '/course/7',
+      );
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('ซื้อคอร์สนี้เลย'), findsNothing);
+      expect(find.textContaining('฿1,000'), findsNothing);
+      expect(find.textContaining('🔒'), findsNothing);
+      expect(find.text('คุณซื้อคอร์สนี้แล้ว · เรียนไป 0%'), findsOneWidget);
+
+      await tester.tap(find.text('เริ่มเรียน'));
+      await tester.pumpAndSettle();
+      final player = tester.widget<HifiVideoPlayerScreen>(
+        find.byType(HifiVideoPlayerScreen),
+      );
+      expect(player.lessonId, '11');
+    });
+
+    testWidgets('desktop: an owner part-way through gets เรียนต่อ',
+        (tester) async {
+      catalog.lockSecond = true;
+      AppDependencies.learnRepository = _FakeLearn(
+        progress: 0.5,
+        resumeRoute: '/player/12',
+      );
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('ซื้อคอร์สนี้เลย'), findsNothing);
+      expect(find.textContaining('🔒'), findsNothing);
+      expect(find.text('คุณซื้อคอร์สนี้แล้ว · เรียนไป 50%'), findsOneWidget);
+
+      await tester.tap(find.text('เรียนต่อ'));
+      await tester.pumpAndSettle();
+      final player = tester.widget<HifiVideoPlayerScreen>(
+        find.byType(HifiVideoPlayerScreen),
+      );
+      expect(player.lessonId, '12');
+    });
+
+    testWidgets('my courses failing to load leaves the course to buy',
+        (tester) async {
+      AppDependencies.learnRepository = _FakeLearn(fail: true);
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server Course'), findsWidgets);
+      expect(find.textContaining('ซื้อคอร์สนี้เลย'), findsOneWidget);
     });
   });
 
@@ -311,9 +387,18 @@ void main() {
 }
 
 class _FakeLearn implements LearnRepository {
-  _FakeLearn({this.progress = 0, this.fail = false});
+  _FakeLearn({
+    this.progress = 0,
+    this.fail = false,
+    this.owned = true,
+    this.resumeRoute,
+  });
   final double progress;
   final bool fail;
+
+  /// False: the learner owns no course.
+  final bool owned;
+  final String? resumeRoute;
 
   @override
   bool get bundledOnly => false;
@@ -321,11 +406,13 @@ class _FakeLearn implements LearnRepository {
   @override
   Future<List<EnrolledCourse>> enrolled() async {
     if (fail) throw Exception('offline');
+    if (!owned) return const [];
     return [
       EnrolledCourse(
         id: '7',
         title: 'Server Course',
         progress: progress,
+        resumeRoute: resumeRoute,
         gradient: const LinearGradient(colors: [Colors.blue, Colors.indigo]),
       ),
     ];

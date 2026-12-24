@@ -9,6 +9,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../../learn/presentation/learn_sample_data.dart';
 import 'course_back_button.dart';
 import '../../../core/widgets/app_state_view.dart';
 import 'course_content.dart';
@@ -29,6 +30,10 @@ class HifiCourseDetailScreen extends StatefulWidget {
 class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
   CourseContent? _content;
   bool _failed = false;
+
+  /// Set when the signed-in learner already owns this course: the page then
+  /// offers "start/continue" instead of "buy", and every lesson is open.
+  _Ownership? _owned;
 
   /// A course on the server (numeric id, online). Text ids are the bundled
   /// demo courses.
@@ -62,11 +67,40 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     } on Object catch (e) {
       debugPrint('course failed to load: $e');
     }
+    final owned = content == null ? null : await _ownership(content);
     if (!mounted) return;
     setState(() {
-      _content = content;
+      _content = owned == null ? content : content!.unlocked();
+      _owned = owned;
       _failed = content == null;
     });
+  }
+
+  /// Looks this course up in the learner's own courses (`/me/courses`). A
+  /// guest, or a list that fails to load, leaves the page as a course to buy:
+  /// the API refuses a second purchase anyway.
+  Future<_Ownership?> _ownership(CourseContent content) async {
+    EnrolledCourse? mine;
+    try {
+      final enrolled = await AppDependencies.learnRepository.enrolled();
+      for (final c in enrolled) {
+        if (c.id == widget.courseId) mine = c;
+      }
+    } on Object catch (e) {
+      debugPrint('my courses failed to load: $e');
+    }
+    if (mine == null) return null;
+    final resume = mine.resumeRoute;
+    final started =
+        mine.progress > 0 || (resume?.startsWith('/player/') ?? false);
+    final route = resume != null && resume.startsWith('/player/')
+        ? resume
+        : (content.lessons.isEmpty ? null : content.lessons.first.route);
+    return _Ownership(
+      label: started ? 'เรียนต่อ' : 'เริ่มเรียน',
+      route: route,
+      progress: mine.progress,
+    );
   }
 
   @override
@@ -87,13 +121,60 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     final courseId = widget.courseId;
     return ResponsiveBuilder(
       mobile: (_) => Scaffold(
-        body: _CourseMobile(courseId: courseId, content: content),
+        body: _CourseMobile(
+          courseId: courseId,
+          content: content,
+          owned: _owned,
+        ),
       ),
       desktop: (_) => DesktopShell(
         role: CurrentUser.role,
         activeRoute: '/explore',
-        child: _CourseDesktop(courseId: courseId, content: content),
+        child: _CourseDesktop(
+          courseId: courseId,
+          content: content,
+          owned: _owned,
+        ),
       ),
+    );
+  }
+}
+
+/// What an owner sees in place of the price and the buy button.
+class _Ownership {
+  const _Ownership({
+    required this.label,
+    required this.route,
+    required this.progress,
+  });
+
+  /// "เริ่มเรียน" for a course never opened, "เรียนต่อ" after that.
+  final String label;
+
+  /// The lesson to open: where the learner stopped, else the first lesson.
+  /// Null for a course with no lessons yet, which hides the button.
+  final String? route;
+
+  /// 0-1.
+  final double progress;
+
+  String get statusLine =>
+      'คุณซื้อคอร์สนี้แล้ว · เรียนไป ${(progress * 100).round()}%';
+}
+
+class _OwnedButton extends StatelessWidget {
+  const _OwnedButton({required this.owned});
+
+  final _Ownership owned;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = owned.route;
+    if (route == null) return const SizedBox.shrink();
+    return AppButton.primary(
+      label: owned.label,
+      onPressed: () => context.push(route),
+      expand: true,
     );
   }
 }
@@ -103,8 +184,13 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
 class _CourseMobile extends StatelessWidget {
   final String courseId;
   final CourseContent content;
+  final _Ownership? owned;
 
-  const _CourseMobile({required this.courseId, required this.content});
+  const _CourseMobile({
+    required this.courseId,
+    required this.content,
+    this.owned,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -147,13 +233,23 @@ class _CourseMobile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        _PriceRow(
-                          priceSize: 22,
-                          priceLabel: content.priceLabel,
-                          oldPriceLabel: content.oldPriceLabel,
-                          discountLabel: content.discountBadge,
-                          oldPriceSize: 13,
-                        ),
+                        if (owned != null)
+                          Text(
+                            owned!.statusLine,
+                            style: AppTypography.base(
+                              13,
+                              weight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          )
+                        else
+                          _PriceRow(
+                            priceSize: 22,
+                            priceLabel: content.priceLabel,
+                            oldPriceLabel: content.oldPriceLabel,
+                            discountLabel: content.discountBadge,
+                            oldPriceSize: 13,
+                          ),
                         const SizedBox(height: 16),
                         if (content.outcomes.isNotEmpty) ...[
                           const _SectionHeading('สิ่งที่คุณจะได้เรียนรู้'),
@@ -196,11 +292,13 @@ class _CourseMobile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: CenteredContent(
-                child: AppButton.primary(
-                  label: 'ซื้อคอร์สนี้เลย — ${content.priceLabel}',
-                  onPressed: () => context.push('/checkout/$courseId'),
-                  expand: true,
-                ),
+                child: owned != null
+                    ? _OwnedButton(owned: owned!)
+                    : AppButton.primary(
+                        label: 'ซื้อคอร์สนี้เลย — ${content.priceLabel}',
+                        onPressed: () => context.push('/checkout/$courseId'),
+                        expand: true,
+                      ),
               ),
             ),
           ),
@@ -215,8 +313,13 @@ class _CourseMobile extends StatelessWidget {
 class _CourseDesktop extends StatelessWidget {
   final String courseId;
   final CourseContent content;
+  final _Ownership? owned;
 
-  const _CourseDesktop({required this.courseId, required this.content});
+  const _CourseDesktop({
+    required this.courseId,
+    required this.content,
+    this.owned,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -291,7 +394,9 @@ class _CourseDesktop extends StatelessWidget {
             SizedBox(
               width: 300,
               child: SingleChildScrollView(
-                child: _PurchaseCard(courseId: courseId, content: content),
+                child: owned != null
+                    ? _OwnedCard(owned: owned!, content: content)
+                    : _PurchaseCard(courseId: courseId, content: content),
               ),
             ),
           ],
@@ -363,6 +468,60 @@ class _PurchaseCard extends StatelessWidget {
               border: Border(top: BorderSide(color: AppColors.cardBorder)),
             ),
             child: Text(content.infoLines, style: infoStyle),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The desktop side card for a course the learner already owns.
+class _OwnedCard extends StatelessWidget {
+  const _OwnedCard({required this.owned, required this.content});
+
+  final _Ownership owned;
+  final CourseContent content;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            owned.statusLine,
+            style: AppTypography.base(
+              14,
+              weight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: owned.progress,
+              minHeight: 6,
+              backgroundColor: AppColors.border,
+            ),
+          ),
+          const SizedBox(height: 16),
+          _OwnedButton(owned: owned),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.only(top: 12),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.cardBorder)),
+            ),
+            child: Text(
+              content.infoLines,
+              style: AppTypography.base(
+                12,
+                color: AppColors.textSecondary,
+                height: 2,
+              ),
+            ),
           ),
         ],
       ),
