@@ -243,6 +243,42 @@ void main() {
       expect(player.lessonId, '12');
     });
 
+    testWidgets('continue opens the lesson after the last one completed',
+        (tester) async {
+      AppDependencies.learnRepository = _FakeLearn(
+        progress: 0.5,
+        resumeRoute: '/player/11',
+      );
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('เรียนต่อ'));
+      await tester.pumpAndSettle();
+      final player = tester.widget<HifiVideoPlayerScreen>(
+        find.byType(HifiVideoPlayerScreen),
+      );
+      expect(player.lessonId, '12');
+    });
+
+    testWidgets('coming back from a lesson shows the new progress',
+        (tester) async {
+      final learn = _FakeLearn(progress: 0.5, resumeRoute: '/player/12');
+      AppDependencies.learnRepository = learn;
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+      expect(find.text('คุณซื้อคอร์สนี้แล้ว · เรียนไป 50%'), findsOneWidget);
+
+      await tester.tap(find.text('เรียนต่อ'));
+      await tester.pumpAndSettle();
+      learn.progress = 1;
+      GoRouter.of(tester.element(find.byType(HifiVideoPlayerScreen))).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('คุณซื้อคอร์สนี้แล้ว · เรียนไป 100%'), findsOneWidget);
+    });
+
     testWidgets('my courses failing to load leaves the course to buy',
         (tester) async {
       AppDependencies.learnRepository = _FakeLearn(fail: true);
@@ -256,6 +292,9 @@ void main() {
   });
 
   group('Video player', () {
+    // These lessons belong to a course the learner owns.
+    setUp(() => AppDependencies.learnRepository = _FakeLearn());
+
     testWidgets('a numeric id shows the server lesson', (tester) async {
       useViewport(tester, mobileSize);
       await tester.pumpWidget(_app('/player/11'));
@@ -297,6 +336,19 @@ void main() {
       expect(find.text('Server Lesson Two'), findsWidgets);
     });
 
+    testWidgets('desktop: next saves progress too, then opens the next lesson',
+        (tester) async {
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('บทเรียนถัดไป: Server Lesson Two →'));
+      await tester.pumpAndSettle();
+
+      expect(catalog.saved, ['11:completed:90']);
+      expect(find.text('▶ Server Lesson Two'), findsOneWidget);
+    });
+
     testWidgets('the last lesson completes the course', (tester) async {
       useViewport(tester, mobileSize);
       await tester.pumpWidget(_app('/player/12'));
@@ -320,6 +372,67 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('บันทึกความคืบหน้าไม่สำเร็จ'), findsOneWidget);
+    });
+  });
+
+  group('Free preview for someone who has not bought the course', () {
+    setUp(() => catalog.lockSecond = true);
+
+    testWidgets('desktop: paid lessons show a lock and lead to buying',
+        (tester) async {
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('🔒 Server Lesson Two'), findsOneWidget);
+      expect(find.text('ซื้อคอร์สเพื่อเรียนบทนี้'), findsOneWidget);
+
+      await tester.tap(find.text('🔒 Server Lesson Two'));
+      await tester.pumpAndSettle();
+      final page = tester.widget<HifiCourseDetailScreen>(
+        find.byType(HifiCourseDetailScreen),
+      );
+      expect(page.courseId, '7');
+      expect(find.text('โหลดบทเรียนไม่สำเร็จ'), findsNothing);
+    });
+
+    testWidgets('mobile: next goes to the course page and saves nothing',
+        (tester) async {
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('บทเรียนถัดไป'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HifiCourseDetailScreen), findsOneWidget);
+      expect(catalog.saved, isEmpty);
+    });
+
+    testWidgets('an owner sees no lock on the same lessons', (tester) async {
+      AppDependencies.learnRepository = _FakeLearn();
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('🔒'), findsNothing);
+      expect(find.text('Server Lesson Two'), findsOneWidget);
+    });
+  });
+
+  group('Lesson error page', () {
+    testWidgets('has a back arrow that can be seen', (tester) async {
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+      GoRouter.of(tester.element(find.byType(HifiCourseDetailScreen)))
+          .push('/player/999');
+      await tester.pumpAndSettle();
+
+      expect(find.text('โหลดบทเรียนไม่สำเร็จ'), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Server Course'), findsWidgets);
     });
   });
 
@@ -393,7 +506,7 @@ class _FakeLearn implements LearnRepository {
     this.owned = true,
     this.resumeRoute,
   });
-  final double progress;
+  double progress;
   final bool fail;
 
   /// False: the learner owns no course.

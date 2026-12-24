@@ -51,9 +51,15 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     }
   }
 
+  /// Back from a lesson or checkout: read the course and ownership again.
+  /// The page stays as it is while that loads.
+  void _refresh() {
+    if (mounted && _isApiCourse && !_failed) _load(refresh: true);
+  }
+
   /// A real course that fails to load (offline, 404/5xx) shows an error with
   /// a retry, never the demo course, which could then be "bought".
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     if (_failed) setState(() => _failed = false);
     final repo = AppDependencies.catalogRepository;
     CourseContent? content;
@@ -69,11 +75,24 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     }
     final owned = content == null ? null : await _ownership(content);
     if (!mounted) return;
+    // A refresh that fails keeps what the page already shows.
+    if (refresh && content == null) return;
     setState(() {
       _content = owned == null ? content : content!.unlocked();
       _owned = owned;
       _failed = content == null;
     });
+  }
+
+  /// The app only saves a lesson when it is completed, so the server's
+  /// last lesson is one already done: continue with the lesson after it, or
+  /// that lesson again when it was the last one.
+  static String _afterLastLesson(CourseContent content, String resume) {
+    final i = content.lessons.indexWhere((l) => l.route == resume);
+    if (i >= 0 && i + 1 < content.lessons.length) {
+      return content.lessons[i + 1].route;
+    }
+    return resume;
   }
 
   /// Looks this course up in the learner's own courses (`/me/courses`). A
@@ -94,7 +113,7 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     final started =
         mine.progress > 0 || (resume?.startsWith('/player/') ?? false);
     final route = resume != null && resume.startsWith('/player/')
-        ? resume
+        ? _afterLastLesson(content, resume)
         : (content.lessons.isEmpty ? null : content.lessons.first.route);
     return _Ownership(
       label: started ? 'เรียนต่อ' : 'เริ่มเรียน',
@@ -140,6 +159,14 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
   }
 }
 
+/// Opens a lesson or checkout from the course page, then reloads the page
+/// on the way back, so the progress and "owned" state are not stale.
+Future<void> _openAndRefresh(BuildContext context, String route) async {
+  final page = context.findAncestorStateOfType<_HifiCourseDetailScreenState>();
+  await context.push(route);
+  page?._refresh();
+}
+
 /// What an owner sees in place of the price and the buy button.
 class _Ownership {
   const _Ownership({
@@ -173,7 +200,7 @@ class _OwnedButton extends StatelessWidget {
     if (route == null) return const SizedBox.shrink();
     return AppButton.primary(
       label: owned.label,
-      onPressed: () => context.push(route),
+      onPressed: () => _openAndRefresh(context, route),
       expand: true,
     );
   }
@@ -296,7 +323,8 @@ class _CourseMobile extends StatelessWidget {
                     ? _OwnedButton(owned: owned!)
                     : AppButton.primary(
                         label: 'ซื้อคอร์สนี้เลย — ${content.priceLabel}',
-                        onPressed: () => context.push('/checkout/$courseId'),
+                        onPressed: () =>
+                            _openAndRefresh(context, '/checkout/$courseId'),
                         expand: true,
                       ),
               ),
@@ -457,7 +485,7 @@ class _PurchaseCard extends StatelessWidget {
           const SizedBox(height: 16),
           AppButton.primary(
             label: 'ซื้อคอร์สนี้เลย',
-            onPressed: () => context.push('/checkout/$courseId'),
+            onPressed: () => _openAndRefresh(context, '/checkout/$courseId'),
             expand: true,
           ),
           const SizedBox(height: 16),
@@ -607,7 +635,8 @@ class _CurriculumCard extends StatelessWidget {
     final color = lesson.locked ? AppColors.textSecondary : AppColors.text;
     return AppCard(
       // Spec 12: tapping an unlocked lesson row navigates straight to the player.
-      onTap: lesson.locked ? null : () => context.push(lesson.route),
+      onTap:
+          lesson.locked ? null : () => _openAndRefresh(context, lesson.route),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
