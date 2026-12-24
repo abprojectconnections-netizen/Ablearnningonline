@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/app_state_view.dart';
 
 import '../../../core/di/app_dependencies.dart';
+import '../../../core/events/learning_events.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../../core/router/nav_targets.dart';
 import '../../../core/theme/colors.dart';
@@ -42,6 +43,27 @@ class _HifiHomeScreenState extends State<HifiHomeScreen> {
       _content = HomeContent.sample();
     } else {
       _load();
+      LearningEvents.changed.addListener(_refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    LearningEvents.changed.removeListener(_refresh);
+    super.dispose();
+  }
+
+  /// A lesson was completed or a course bought: read `/home` again so
+  /// "continue" and the average progress are current. What is on screen
+  /// stays while it loads, and a failed reload keeps it.
+  Future<void> _refresh() async {
+    if (_content == null) return;
+    try {
+      final feed = await AppDependencies.catalogRepository.homeFeed();
+      if (feed == null || !mounted) return;
+      setState(() => _content = HomeContent.fromFeed(feed));
+    } on Object catch (e) {
+      debugPrint('home failed to refresh: $e');
     }
   }
 

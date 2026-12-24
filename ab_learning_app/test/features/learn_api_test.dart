@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
+import 'package:ab_learning_app/core/events/learning_events.dart';
 import 'package:ab_learning_app/core/network/rest_client.dart';
 import 'package:ab_learning_app/core/network/token_store.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_models.dart';
@@ -230,6 +231,26 @@ void main() {
 
     expect(find.text('80% เสร็จแล้ว'), findsOneWidget);
     expect(find.text('62% เสร็จแล้ว'), findsNothing);
+  });
+
+  testWidgets('reloads when a lesson is completed from another tab', (t) async {
+    final learn = _FakeLearn(_two);
+    AppDependencies.learnRepository = learn;
+    await _pump(t);
+    expect(find.text('62% เสร็จแล้ว'), findsOneWidget);
+
+    learn.courses = const [
+      EnrolledCourse(
+        id: '7',
+        title: 'Go เบื้องต้น',
+        progress: 0.9,
+        gradient: AppGradients.brand,
+        resumeRoute: '/player/56',
+      ),
+    ];
+    LearningEvents.notifyChanged();
+    await t.pumpAndSettle();
+    expect(find.text('90% เสร็จแล้ว'), findsOneWidget);
   });
 
   testWidgets('continue reopens the last lesson when it ends the course',

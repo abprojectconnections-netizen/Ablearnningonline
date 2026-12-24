@@ -1,4 +1,5 @@
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
+import 'package:ab_learning_app/core/events/learning_events.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_models.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
 import 'package:ab_learning_app/features/home/models/home_feed.dart';
@@ -89,6 +90,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EXPLORE TAB'), findsNothing);
     expect(catalog.homeCalls, 1, reason: 'Home must not reload on tab switch');
+  });
+
+  testWidgets('Home reloads after a lesson is completed or a course bought',
+      (tester) async {
+    final catalog = _CountingCatalog()
+      ..feed = const HomeFeed(
+        greetingName: 'Before',
+        continueLearning: [],
+        recommended: [],
+        live: [],
+        careerPathProgressPct: 10,
+      );
+    AppDependencies.catalogRepository = catalog;
+    useViewport(tester, desktopSize);
+    await tester.pumpWidget(const MaterialApp(home: HifiHomeScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('10%'), findsOneWidget);
+
+    catalog.feed = const HomeFeed(
+      greetingName: 'After',
+      continueLearning: [],
+      recommended: [],
+      live: [],
+      careerPathProgressPct: 50,
+    );
+    LearningEvents.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(catalog.homeCalls, 2);
+    expect(find.text('50%'), findsOneWidget);
+
+    // A reload that fails keeps what Home shows.
+    catalog.feed = null;
+    LearningEvents.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('โหลดหน้าแรกไม่สำเร็จ'), findsNothing);
   });
 
   group('Home without its feed', () {

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_dependencies.dart';
+import '../../../core/events/learning_events.dart';
 import '../../../core/format/baht.dart';
 import '../../../core/navigation/open_payment_page.dart';
 import '../../../core/theme/colors.dart';
@@ -225,6 +226,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     String orderCode, {
     bool demo = false,
   }) async {
+    if (!demo) LearningEvents.notifyChanged();
     final shouldContinue = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
