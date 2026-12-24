@@ -42,6 +42,12 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
   List<CatalogLesson> _siblings = const [];
   bool _loading = false;
 
+  /// The course's title and the learner's progress in it, for the desktop
+  /// sidebar. Null when they could not be read; the sidebar then leaves
+  /// them out rather than show the mockup's.
+  String? _courseTitle;
+  double? _courseProgress;
+
   /// A lesson that lives on the server (numeric id, online).
   late final bool _isApiLesson =
       !AppDependencies.catalogRepository.bundledOnly &&
@@ -68,10 +74,30 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
     } on Object catch (e) {
       debugPrint('lesson failed to load: $e');
     }
+    String? courseTitle;
+    double? progress;
+    if (detail != null) {
+      final courseId = '${detail.courseId}';
+      try {
+        courseTitle = (await repo.course(courseId))?.title;
+      } on Object catch (e) {
+        debugPrint('course title failed to load: $e');
+      }
+      try {
+        final enrolled = await AppDependencies.learnRepository.enrolled();
+        for (final c in enrolled) {
+          if (c.id == courseId) progress = c.progress;
+        }
+      } on Object catch (e) {
+        debugPrint('course progress failed to load: $e');
+      }
+    }
     if (!mounted) return;
     setState(() {
       _detail = detail;
       _siblings = [for (final s in sections ?? const []) ...s.lessons];
+      _courseTitle = courseTitle;
+      _courseProgress = progress;
       _loading = false;
     });
   }
@@ -281,24 +307,28 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < _tabs.length; i++) ...[
-                                if (i > 0) const SizedBox(width: 8),
-                                AppChip(
-                                  label: _tabs[i],
-                                  active: i == _tab,
-                                  onTap: () => setState(() => _tab = i),
-                                ),
+                        // Resources, notes, discussion and Ask AI have no
+                        // API yet; a real lesson shows none of the mockup's.
+                        if (!_fromApi) ...[
+                          const SizedBox(height: 12),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < _tabs.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: 8),
+                                  AppChip(
+                                    label: _tabs[i],
+                                    active: i == _tab,
+                                    onTap: () => setState(() => _tab = i),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        _tabContent(),
+                          const SizedBox(height: 14),
+                          _tabContent(),
+                        ],
                       ],
                     ),
                   ),
@@ -363,34 +393,35 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
                     ),
                   ),
                 ),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 16,
-                  ),
-                  color: AppColors.playerSurface,
-                  child: Row(
-                    children: [
-                      for (final (i, label) in const [
-                        'Transcript',
-                        'Notes',
-                        'Discussion'
-                      ].indexed) ...[
-                        if (i > 0) const SizedBox(width: 16),
-                        i == 0
-                            ? AppChip(label: label, active: true)
-                            : Text(
-                                label,
-                                style: AppTypography.base(
-                                  12.5,
-                                  color: AppColors.textOnDarkMuted,
+                if (!_fromApi)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
+                    color: AppColors.playerSurface,
+                    child: Row(
+                      children: [
+                        for (final (i, label) in const [
+                          'Transcript',
+                          'Notes',
+                          'Discussion'
+                        ].indexed) ...[
+                          if (i > 0) const SizedBox(width: 16),
+                          i == 0
+                              ? AppChip(label: label, active: true)
+                              : Text(
+                                  label,
+                                  style: AppTypography.base(
+                                    12.5,
+                                    color: AppColors.textOnDarkMuted,
+                                  ),
                                 ),
-                              ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -406,83 +437,7 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
               padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Go Backend Professional',
-                    style: AppTypography.base(14, weight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 10),
-                  const AppProgressBar(value: 0.68),
-                  const SizedBox(height: 10),
-                  Text(
-                    '68% เสร็จแล้ว',
-                    style: AppTypography.base(
-                      11,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  AppCard(
-                    borderColor: AppColors.primary,
-                    borderWidth: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '▶ $_title',
-                          style:
-                              AppTypography.base(12.5, weight: FontWeight.w600),
-                        ),
-                        Text(
-                          '$_durationLabel · กำลังเล่น',
-                          style: AppTypography.base(
-                            11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  AppCard(
-                    onTap: _goNext,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_nextTitle, style: AppTypography.base(12.5)),
-                        Text(
-                          '18:02',
-                          style: AppTypography.base(
-                            11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '🔒 Production Deployment',
-                          style: AppTypography.base(
-                            12.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        Text(
-                          '40:00',
-                          style: AppTypography.base(
-                            11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                children: _fromApi ? _apiSidebar() : _demoSidebar(),
               ),
             ),
           ),
@@ -490,6 +445,120 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
       ],
     );
   }
+
+  /// The real course: its title, the learner's progress and every lesson,
+  /// the current one highlighted and the others one tap away.
+  List<Widget> _apiSidebar() {
+    final progress = _courseProgress;
+    return [
+      if (_courseTitle != null)
+        Text(
+          _courseTitle!,
+          style: AppTypography.base(14, weight: FontWeight.w600),
+        ),
+      if (progress != null) ...[
+        const SizedBox(height: 10),
+        AppProgressBar(value: progress),
+        const SizedBox(height: 10),
+        Text(
+          '${(progress * 100).round()}% เสร็จแล้ว',
+          style: AppTypography.base(11, color: AppColors.textSecondary),
+        ),
+      ],
+      const SizedBox(height: 16),
+      if (_siblings.isEmpty) _currentLessonCard(),
+      for (final lesson in _siblings) ...[
+        '${lesson.id}' == widget.lessonId
+            ? _currentLessonCard()
+            : AppCard(
+                onTap: () => context.push(
+                  lesson.type == 'quiz'
+                      ? '/quiz/${lesson.id}'
+                      : '/player/${lesson.id}',
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(lesson.title, style: AppTypography.base(12.5)),
+                    Text(
+                      lesson.type == 'quiz' ? 'แบบทดสอบ' : lesson.durationLabel,
+                      style: AppTypography.base(
+                        11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+
+  Widget _currentLessonCard() => AppCard(
+        borderColor: AppColors.primary,
+        borderWidth: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '▶ $_title',
+              style: AppTypography.base(12.5, weight: FontWeight.w600),
+            ),
+            Text(
+              '$_durationLabel · กำลังเล่น',
+              style: AppTypography.base(11, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      );
+
+  /// The bundled demo lesson keeps the mockup's sidebar (screen 13).
+  List<Widget> _demoSidebar() => [
+        Text(
+          'Go Backend Professional',
+          style: AppTypography.base(14, weight: FontWeight.w600),
+        ),
+        const SizedBox(height: 10),
+        const AppProgressBar(value: 0.68),
+        const SizedBox(height: 10),
+        Text(
+          '68% เสร็จแล้ว',
+          style: AppTypography.base(11, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 16),
+        _currentLessonCard(),
+        const SizedBox(height: 8),
+        AppCard(
+          onTap: _goNext,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_nextTitle, style: AppTypography.base(12.5)),
+              Text(
+                '18:02',
+                style: AppTypography.base(11, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '🔒 Production Deployment',
+                style: AppTypography.base(12.5, color: AppColors.textSecondary),
+              ),
+              Text(
+                '40:00',
+                style: AppTypography.base(11, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ];
 }
 
 /// "Keep watching" text for the minimum watch rule, e.g. 'อีก 1 นาที 5 วินาที'.
