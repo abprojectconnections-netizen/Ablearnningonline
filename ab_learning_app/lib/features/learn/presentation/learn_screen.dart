@@ -11,6 +11,7 @@ import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/gradient_course_card.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../corporate/presentation/company_paths_section.dart';
+import '../application/continue_route.dart';
 import 'learn_sample_data.dart';
 import '../../../core/widgets/role_scaffold.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -77,8 +78,16 @@ class _LearnScreenState extends State<LearnScreen> {
     );
   }
 
-  void _resume(BuildContext context, EnrolledCourse c) =>
-      context.push(c.resumeRoute ?? '/player/${c.nextLessonId}');
+  Future<void> _resume(BuildContext context, EnrolledCourse c) async {
+    final resume = c.resumeRoute;
+    if (resume == null) {
+      context.push('/player/${c.nextLessonId}');
+      return;
+    }
+    final route = await continueRoute(c.id, resume);
+    if (!context.mounted) return;
+    context.push(route);
+  }
 
   @override
   Widget build(BuildContext context) {
