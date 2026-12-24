@@ -148,7 +148,6 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
   }
 }
 
-<<<<<<< HEAD
 /// Opens a lesson or checkout from the course page, then reloads the page
 /// on the way back, so the progress and "owned" state are not stale.
 Future<void> _openAndRefresh(BuildContext context, String route) async {
@@ -157,8 +156,6 @@ Future<void> _openAndRefresh(BuildContext context, String route) async {
   page?._refresh();
 }
 
-=======
->>>>>>> origin/main
 /// What an owner sees in place of the price and the buy button.
 class _Ownership {
   const _Ownership({
@@ -192,11 +189,7 @@ class _OwnedButton extends StatelessWidget {
     if (route == null) return const SizedBox.shrink();
     return AppButton.primary(
       label: owned.label,
-<<<<<<< HEAD
       onPressed: () => _openAndRefresh(context, route),
-=======
-      onPressed: () => context.push(route),
->>>>>>> origin/main
       expand: true,
     );
   }
@@ -319,12 +312,8 @@ class _CourseMobile extends StatelessWidget {
                     ? _OwnedButton(owned: owned!)
                     : AppButton.primary(
                         label: 'ซื้อคอร์สนี้เลย — ${content.priceLabel}',
-<<<<<<< HEAD
                         onPressed: () =>
                             _openAndRefresh(context, '/checkout/$courseId'),
-=======
-                        onPressed: () => context.push('/checkout/$courseId'),
->>>>>>> origin/main
                         expand: true,
                       ),
               ),
