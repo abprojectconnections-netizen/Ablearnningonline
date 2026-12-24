@@ -13,6 +13,10 @@ abstract class TokenStore {
     bool persist = true,
   });
   Future<void> clear();
+
+  /// Whether the current tokens were saved with `persist: true`; a token
+  /// refresh keeps the same choice.
+  Future<bool> persists();
 }
 
 class MemoryTokenStore implements TokenStore {
@@ -40,6 +44,9 @@ class MemoryTokenStore implements TokenStore {
     _access = null;
     _refresh = null;
   }
+
+  @override
+  Future<bool> persists() async => true;
 }
 
 /// Persists tokens with shared_preferences.
@@ -52,6 +59,7 @@ class PersistentTokenStore implements TokenStore {
 
   String? _memoryAccess;
   String? _memoryRefresh;
+  bool _persist = true;
 
   @override
   Future<String?> readAccessToken() async {
@@ -75,6 +83,7 @@ class PersistentTokenStore implements TokenStore {
   }) async {
     _memoryAccess = accessToken;
     _memoryRefresh = refreshToken;
+    _persist = persist;
     final prefs = await SharedPreferences.getInstance();
     if (persist) {
       await prefs.setString(_accessKey, accessToken);
@@ -97,6 +106,9 @@ class PersistentTokenStore implements TokenStore {
     await prefs.remove(_accessKey);
     await prefs.remove(_refreshKey);
   }
+
+  @override
+  Future<bool> persists() async => _persist;
 }
 
 /// Stores the JWT pair in the platform keystore through [TokenStorage]
@@ -132,4 +144,7 @@ class SecureTokenStore implements TokenStore {
 
   @override
   Future<void> clear() => _storage.clear();
+
+  @override
+  Future<bool> persists() async => _storage.persists;
 }

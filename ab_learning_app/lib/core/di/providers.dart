@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../network/api_config.dart';
 import '../network/api_client.dart';
 import '../network/mock_api_client.dart';
 import '../network/dio_api_client.dart';
@@ -12,8 +13,7 @@ import 'app_dependencies.dart';
 /// The real API is the default. Override API_BASE_URL for deployment/device
 /// networking, or opt into the local mock explicitly with USE_MOCK_API=true.
 final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
-  const useMockApi = bool.fromEnvironment('USE_MOCK_API', defaultValue: false);
-  if (useMockApi) return MockApiClient();
+  if (ApiConfig.useMockApi) return MockApiClient();
   return DioApiClient(client: ref.watch(restClientProvider));
 });
 

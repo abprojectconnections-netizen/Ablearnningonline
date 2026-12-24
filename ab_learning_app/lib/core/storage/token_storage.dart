@@ -54,6 +54,9 @@ class TokenStorage {
     await _backend.write(_refreshTokenKey, refreshToken);
   }
 
+  /// False while this run holds session-only tokens ("Remember me" off).
+  bool get persists => _sessionAccess == null;
+
   Future<String?> readAccessToken() async =>
       _sessionAccess ?? await _backend.read(_accessTokenKey);
 

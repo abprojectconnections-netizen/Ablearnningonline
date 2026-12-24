@@ -74,7 +74,8 @@ from the JWT's `role` claim) decides everything downstream:
 
 The real Go API is the default (`API_BASE_URL`, default
 `http://localhost:8080/api/v1`). `--dart-define=USE_MOCK_API=true` switches
-the Riverpod `ApiClient` to `MockApiClient` for UI-only demos.
+the entire app (authentication and feature repositories included) to local
+mock data; the older `USE_MOCK_AUTH` flag still works as a fallback.
 
 There is one HTTP client: `RestClient` (`lib/core/network/rest_client.dart`)
 owns the Dio instance, base URL, timeouts and the Bearer-token interceptor.

@@ -9,7 +9,11 @@ class ApiConfig {
     defaultValue: 'http://localhost:8080/api/v1',
   );
 
-  /// `--dart-define=USE_MOCK_AUTH=true` runs the UI against an in-memory fake
-  /// repository, handy for demos without the Go backend.
-  static const useMockAuth = bool.fromEnvironment('USE_MOCK_AUTH');
+  /// One switch for the in-memory demo: `--dart-define=USE_MOCK_API=true`
+  /// selects the mock repositories and the mock API together. The older
+  /// `USE_MOCK_AUTH` flag still turns it on.
+  static const useMockApi = bool.fromEnvironment(
+    'USE_MOCK_API',
+    defaultValue: bool.fromEnvironment('USE_MOCK_AUTH'),
+  );
 }

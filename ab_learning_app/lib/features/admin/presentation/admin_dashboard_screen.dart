@@ -6,7 +6,7 @@ import '../../../core/format/baht.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/widgets/kpi_card.dart';
-import '../../../core/widgets/role_switcher_sheet.dart';
+import '../../../core/widgets/role_account_action.dart';
 import '../../../data/mock/models.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_card.dart';
@@ -22,13 +22,7 @@ class AdminDashboardScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.swap_horiz),
-            tooltip: 'สลับบทบาท',
-            onPressed: () => showRoleSwitcherSheet(context),
-          ),
-        ],
+        actions: const [RoleAccountAction()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

@@ -1,51 +1,73 @@
-# AB LEARNING — Prototype V1 (scaffold)
+# AB LEARNING — MVP workspace
 
 [![CI](https://github.com/ablearning/ab-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/ablearning/ab-learning/actions/workflows/ci.yml) [![Codecov](https://codecov.io/gh/ablearning/ab-learning/branch/main/graph/badge.svg)](https://codecov.io/gh/ablearning/ab-learning)
 
-This workspace contains scaffolding + Phase 1 (learning foundation) screens for
-the AB LEARNING prototype described in `01-screens-spec.md` and
+This repository contains a Flutter client and a Go/MySQL API for the AB LEARNING
+MVP described in `01-screens-spec.md` and
 `developer-handoff/01-implementation-overview.md`.
 
 ## What's in this workspace
-- `ab_learning_app/` — Flutter app: auth flow, Home, Explore, Course Detail,
-  Curriculum, Lesson Player, Quiz + Quiz Result, My Learning, and an AI Tutor
-  chat shell. Currently backed by in-memory mock data
-  (`lib/data/mock/mock_repository.dart`) so the full flow can be demoed
-  without the backend running.
-- `ab-learning-api/` — Go API scaffold (`auth`, `courses` modules so far).
+- `ab_learning_app/` — Flutter app with learner learning flows and role
+  dashboards/workflows. The real Go API is the default; mock data is opt-in.
+- `ab-learning-api/` — Go API with MySQL persistence, JWT authentication,
+  role-based endpoints, migrations, development seed data, and test-mode
+  payment support.
 
 ## Phase status
-- **Phase 1 — learning foundation:** UI complete on mock data (Home, Explore,
-  Course Detail, Curriculum, Lesson flow, Quiz/Result, My Learning, AI Tutor
-  shell). Not yet wired to the Go API.
-- **Phase 2 — business & operations:** not started (Instructor dashboard,
-  Course management, Corporate dashboards, User management, Payment views).
-- **Phase 3 — scale & reporting:** not started.
+- **Phase 1 — learner foundation:** core screens are connected to the API and
+  covered by widget tests and web + Windows E2E journeys in CI.
+- **Phase 2 — business & operations:** Instructor, Corporate Admin/Manager,
+  Employer, and Administration workflows are implemented against API
+  endpoints.
+- **Phase 3 — scale & reporting:** API includes reporting, moderation, payouts,
+  and operational modules; staging, monitoring and a production e-mail
+  provider remain release work.
 
-
-## Backend status (Phase 3)
-Go API (`ab-learning-api/`) now runs on MySQL with JWT auth + role-based access:
+## Backend status
+Go API (`ab-learning-api/`) runs on MySQL with JWT auth + role-based access:
 - **Instructor:** courses CRUD, sections/lessons, image/video upload (MIME-sniffed, local storage), submit for review, dashboard, revenue
 - **Admin:** course moderation (approve/reject), user management (edit/suspend), payments + refunds, dashboard
-- **Corporate:** dashboard, employee management (admin-only writes), learning paths
+- **Corporate:** dashboard, employee management, learning paths and assignments
 - **Employer:** dashboard
 
-Run locally:
+## Run locally
+
+Start the local MySQL + API + Mailpit stack:
 ```bash
 cd ab-learning-api
-cp .env.example .env            # then export the vars (or set them in your shell)
-SEED_DEV=true JWT_SECRET=$(openssl rand -hex 32) go run ./cmd/api
+docker compose up --build -d
+curl http://localhost:8080/api/v1/health
 ```
-Demo logins (dev seed, password `Password123!`): `learner@`, `instructor@`, `corpadmin@`, `corpmanager@`, `employer@`, `admin@` + `ablearning.co`.
 
-**Not yet done in Phase 3:** the Flutter app still uses `MockRepository` — screens are not wired to this API yet.
+Run Flutter Web against that API:
+```bash
+cd ../ab_learning_app
+flutter pub get
+flutter run -d chrome --web-port 56901
+```
 
-## Next steps
-- Wire Phase 1 screens to real `ab-learning-api` endpoints (see `api/openapi.yaml`)
-  in place of `MockRepository`.
-- Expand Go API with the endpoints Phase 1 screens expect (courses curriculum,
-  lesson progress, quiz submission, AI tutor).
-- Begin Phase 2 screens once Phase 1 is API-backed.
+For Android Emulator, set `--dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1`.
+Mock mode is opt-in with `--dart-define=USE_MOCK_API=true`.
+
+Development demo accounts use password `Password123!`: `learner@`,
+`instructor@`, `corpadmin@`, `corpmanager@`, `employer@`, and `admin@`
+at `ablearning.co`. They are seeded only when `SEED_DEV=true` in the local
+Compose stack.
+
+The local Compose stack seeds disposable development data. Do not point it at
+shared or production databases.
+
+## Continue the roadmap
+
+1. Run Flutter analysis/tests and Go unit tests; run API integration tests with
+   a dedicated MySQL `TEST_DB_DSN`.
+2. Exercise login, learner enrollment/progress, instructor course submission,
+   admin moderation, corporate assignments, and employer applicant flows
+   against the local seeded API.
+3. Test Web and Windows on real devices/networks before preparing staging
+   (`deployments/staging/RUNBOOK.md`).
+4. Keep production payment credentials and deployment separate from the local
+   sandbox. Never enable live payment mode as part of local MVP testing.
 
 ## Run notes
 - Flutter: `cd ab_learning_app && flutter pub get && flutter run`
