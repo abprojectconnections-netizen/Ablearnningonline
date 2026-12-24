@@ -243,6 +243,24 @@ void main() {
       expect(player.lessonId, '12');
     });
 
+    testWidgets('continue opens the lesson after the last one completed',
+        (tester) async {
+      AppDependencies.learnRepository = _FakeLearn(
+        progress: 0.5,
+        resumeRoute: '/player/11',
+      );
+      useViewport(tester, mobileSize);
+      await tester.pumpWidget(_app('/course/7'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('เรียนต่อ'));
+      await tester.pumpAndSettle();
+      final player = tester.widget<HifiVideoPlayerScreen>(
+        find.byType(HifiVideoPlayerScreen),
+      );
+      expect(player.lessonId, '12');
+    });
+
     testWidgets('coming back from a lesson shows the new progress',
         (tester) async {
       final learn = _FakeLearn(progress: 0.5, resumeRoute: '/player/12');
@@ -316,6 +334,19 @@ void main() {
 
       expect(catalog.saved, ['11:completed:90']);
       expect(find.text('Server Lesson Two'), findsWidgets);
+    });
+
+    testWidgets('desktop: next saves progress too, then opens the next lesson',
+        (tester) async {
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(_app('/player/11'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('บทเรียนถัดไป: Server Lesson Two →'));
+      await tester.pumpAndSettle();
+
+      expect(catalog.saved, ['11:completed:90']);
+      expect(find.text('▶ Server Lesson Two'), findsOneWidget);
     });
 
     testWidgets('the last lesson completes the course', (tester) async {

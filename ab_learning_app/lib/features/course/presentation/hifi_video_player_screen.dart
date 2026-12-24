@@ -502,6 +502,14 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
         ),
       ],
       const SizedBox(height: 16),
+      // The only way to mark this lesson done on a wide screen: the lesson
+      // list below just opens lessons and saves nothing.
+      AppButton.primary(
+        label: 'บทเรียนถัดไป: $_nextTitle →',
+        onPressed: _goNext,
+        expand: true,
+      ),
+      const SizedBox(height: 16),
       if (_siblings.isEmpty) _currentLessonCard(),
       for (final lesson in _siblings) ...[
         '${lesson.id}' == widget.lessonId

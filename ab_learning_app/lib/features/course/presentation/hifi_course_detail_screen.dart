@@ -84,6 +84,17 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     });
   }
 
+  /// The app only saves a lesson when it is completed, so the server's
+  /// last lesson is one already done: continue with the lesson after it, or
+  /// that lesson again when it was the last one.
+  static String _afterLastLesson(CourseContent content, String resume) {
+    final i = content.lessons.indexWhere((l) => l.route == resume);
+    if (i >= 0 && i + 1 < content.lessons.length) {
+      return content.lessons[i + 1].route;
+    }
+    return resume;
+  }
+
   /// Looks this course up in the learner's own courses (`/me/courses`). A
   /// guest, or a list that fails to load, leaves the page as a course to buy:
   /// the API refuses a second purchase anyway.
@@ -102,7 +113,7 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     final started =
         mine.progress > 0 || (resume?.startsWith('/player/') ?? false);
     final route = resume != null && resume.startsWith('/player/')
-        ? resume
+        ? _afterLastLesson(content, resume)
         : (content.lessons.isEmpty ? null : content.lessons.first.route);
     return _Ownership(
       label: started ? 'เรียนต่อ' : 'เริ่มเรียน',
