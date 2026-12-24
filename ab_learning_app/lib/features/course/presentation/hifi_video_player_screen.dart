@@ -48,6 +48,11 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
   String? _courseTitle;
   double? _courseProgress;
 
+  /// Whether the learner owns this course: true or false once `/me/courses`
+  /// has answered, null when it could not be read. Someone watching a free
+  /// preview does not own it, and the paid lessons are refused (403).
+  bool? _ownsCourse;
+
   /// A lesson that lives on the server (numeric id, online).
   late final bool _isApiLesson =
       !AppDependencies.catalogRepository.bundledOnly &&
@@ -76,6 +81,7 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
     }
     String? courseTitle;
     double? progress;
+    bool? owns;
     if (detail != null) {
       final courseId = '${detail.courseId}';
       try {
@@ -85,8 +91,12 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
       }
       try {
         final enrolled = await AppDependencies.learnRepository.enrolled();
+        owns = false;
         for (final c in enrolled) {
-          if (c.id == courseId) progress = c.progress;
+          if (c.id == courseId) {
+            progress = c.progress;
+            owns = true;
+          }
         }
       } on Object catch (e) {
         debugPrint('course progress failed to load: $e');
@@ -98,6 +108,7 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
       _siblings = [for (final s in sections ?? const []) ...s.lessons];
       _courseTitle = courseTitle;
       _courseProgress = progress;
+      _ownsCourse = owns;
       _loading = false;
     });
   }
@@ -110,6 +121,21 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
   CatalogLesson? get _apiNext {
     final i = _apiIndex;
     return i >= 0 && i + 1 < _siblings.length ? _siblings[i + 1] : null;
+  }
+
+  /// A lesson the learner can't open yet: they don't own the course and it
+  /// is neither a free preview nor a quiz (the curriculum's own rule).
+  bool _isLocked(CatalogLesson l) =>
+      _ownsCourse == false &&
+      l.type != 'quiz' &&
+      !l.isPreview &&
+      l.videoUrl == null;
+
+  /// Where a lesson in the list leads: the lesson itself, or the course
+  /// page to buy it when it is locked.
+  String _routeFor(CatalogLesson l) {
+    if (_isLocked(l)) return '/course/${_detail!.courseId}';
+    return l.type == 'quiz' ? '/quiz/${l.id}' : '/player/${l.id}';
   }
 
   String get _title => _detail?.title ?? _lessonTitle;
@@ -156,6 +182,17 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
   /// Marks this lesson completed on the server, then opens the next one.
   Future<void> _goNextFromApi() async {
     final detail = _detail!;
+    final next = _apiNext;
+    if (_ownsCourse == false) {
+      // A free preview: nothing to save, and the next paid lesson would be
+      // refused, so "next" goes on to it only when it is open too.
+      if (next == null) {
+        context.push('/course/${detail.courseId}');
+      } else {
+        context.push(_routeFor(next));
+      }
+      return;
+    }
     final saved = await AppDependencies.catalogRepository.saveProgress(
       widget.lessonId,
       watchedSeconds: detail.durationSeconds,
@@ -177,14 +214,11 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
         const SnackBar(content: Text('บันทึกความคืบหน้าไม่สำเร็จ')),
       );
     }
-    final next = _apiNext;
     if (next == null) {
       _showCourseCompleteDialog();
       return;
     }
-    context.push(
-      next.type == 'quiz' ? '/quiz/${next.id}' : '/player/${next.id}',
-    );
+    context.push(_routeFor(next));
   }
 
   void _showCourseCompleteDialog() {
@@ -217,7 +251,9 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
     }
     if (_isApiLesson && _detail == null) {
       return Scaffold(
-        appBar: AppBar(leading: const CourseBackButton()),
+        // The default back arrow: the translucent white one is for over
+        // the video and can't be seen on this light bar.
+        appBar: AppBar(),
         body: AppStateView.error(
           message: 'โหลดบทเรียนไม่สำเร็จ',
           onRetry: _loadFromApi,
@@ -471,17 +507,25 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
         '${lesson.id}' == widget.lessonId
             ? _currentLessonCard()
             : AppCard(
-                onTap: () => context.push(
-                  lesson.type == 'quiz'
-                      ? '/quiz/${lesson.id}'
-                      : '/player/${lesson.id}',
-                ),
+                onTap: () => context.push(_routeFor(lesson)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(lesson.title, style: AppTypography.base(12.5)),
                     Text(
-                      lesson.type == 'quiz' ? 'แบบทดสอบ' : lesson.durationLabel,
+                      _isLocked(lesson) ? '🔒 ${lesson.title}' : lesson.title,
+                      style: AppTypography.base(
+                        12.5,
+                        color: _isLocked(lesson)
+                            ? AppColors.textSecondary
+                            : AppColors.text,
+                      ),
+                    ),
+                    Text(
+                      _isLocked(lesson)
+                          ? 'ซื้อคอร์สเพื่อเรียนบทนี้'
+                          : lesson.type == 'quiz'
+                              ? 'แบบทดสอบ'
+                              : lesson.durationLabel,
                       style: AppTypography.base(
                         11,
                         color: AppColors.textSecondary,

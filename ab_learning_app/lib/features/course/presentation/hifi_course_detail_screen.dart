@@ -51,9 +51,15 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     }
   }
 
+  /// Back from a lesson or checkout: read the course and ownership again.
+  /// The page stays as it is while that loads.
+  void _refresh() {
+    if (mounted && _isApiCourse && !_failed) _load(refresh: true);
+  }
+
   /// A real course that fails to load (offline, 404/5xx) shows an error with
   /// a retry, never the demo course, which could then be "bought".
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     if (_failed) setState(() => _failed = false);
     final repo = AppDependencies.catalogRepository;
     CourseContent? content;
@@ -69,6 +75,8 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
     }
     final owned = content == null ? null : await _ownership(content);
     if (!mounted) return;
+    // A refresh that fails keeps what the page already shows.
+    if (refresh && content == null) return;
     setState(() {
       _content = owned == null ? content : content!.unlocked();
       _owned = owned;
@@ -140,6 +148,14 @@ class _HifiCourseDetailScreenState extends State<HifiCourseDetailScreen> {
   }
 }
 
+/// Opens a lesson or checkout from the course page, then reloads the page
+/// on the way back, so the progress and "owned" state are not stale.
+Future<void> _openAndRefresh(BuildContext context, String route) async {
+  final page = context.findAncestorStateOfType<_HifiCourseDetailScreenState>();
+  await context.push(route);
+  page?._refresh();
+}
+
 /// What an owner sees in place of the price and the buy button.
 class _Ownership {
   const _Ownership({
@@ -173,7 +189,7 @@ class _OwnedButton extends StatelessWidget {
     if (route == null) return const SizedBox.shrink();
     return AppButton.primary(
       label: owned.label,
-      onPressed: () => context.push(route),
+      onPressed: () => _openAndRefresh(context, route),
       expand: true,
     );
   }
@@ -296,7 +312,8 @@ class _CourseMobile extends StatelessWidget {
                     ? _OwnedButton(owned: owned!)
                     : AppButton.primary(
                         label: 'ซื้อคอร์สนี้เลย — ${content.priceLabel}',
-                        onPressed: () => context.push('/checkout/$courseId'),
+                        onPressed: () =>
+                            _openAndRefresh(context, '/checkout/$courseId'),
                         expand: true,
                       ),
               ),
@@ -457,7 +474,7 @@ class _PurchaseCard extends StatelessWidget {
           const SizedBox(height: 16),
           AppButton.primary(
             label: 'ซื้อคอร์สนี้เลย',
-            onPressed: () => context.push('/checkout/$courseId'),
+            onPressed: () => _openAndRefresh(context, '/checkout/$courseId'),
             expand: true,
           ),
           const SizedBox(height: 16),
@@ -607,7 +624,8 @@ class _CurriculumCard extends StatelessWidget {
     final color = lesson.locked ? AppColors.textSecondary : AppColors.text;
     return AppCard(
       // Spec 12: tapping an unlocked lesson row navigates straight to the player.
-      onTap: lesson.locked ? null : () => context.push(lesson.route),
+      onTap:
+          lesson.locked ? null : () => _openAndRefresh(context, lesson.route),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
