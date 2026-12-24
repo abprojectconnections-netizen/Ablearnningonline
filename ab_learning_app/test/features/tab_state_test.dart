@@ -131,5 +131,42 @@ void main() {
       expect(find.textContaining('🪙'), findsNothing);
       expect(find.textContaining('2,450'), findsNothing);
     });
+
+    testWidgets('desktop shows the learner\'s courses in progress',
+        (tester) async {
+      final catalog = _CountingCatalog()
+        ..feed = const HomeFeed(
+          greetingName: 'Real',
+          continueLearning: [
+            CourseSummary(
+              id: 12,
+              title: 'UX Research',
+              instructorName: 'A',
+              progressPct: 20,
+            ),
+            CourseSummary(
+              id: 13,
+              title: 'Flutter',
+              instructorName: 'B',
+              progressPct: 62,
+            ),
+          ],
+          recommended: [],
+          live: [],
+          careerPathProgressPct: 41,
+        );
+      AppDependencies.catalogRepository = catalog;
+      useViewport(tester, desktopSize);
+      await tester.pumpWidget(const MaterialApp(home: HifiHomeScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('UX Research'), findsOneWidget);
+      expect(find.text('Flutter'), findsOneWidget);
+      expect(find.text('62% เสร็จแล้ว'), findsOneWidget);
+      // The figure is the average of the learner's courses, labelled so.
+      expect(find.text('ความคืบหน้าการเรียนเฉลี่ย'), findsOneWidget);
+      expect(find.text('41%'), findsOneWidget);
+      expect(find.text('Career Path Progress'), findsNothing);
+    });
   });
 }

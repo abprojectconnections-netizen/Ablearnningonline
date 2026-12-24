@@ -202,34 +202,7 @@ class _ContinueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return _HScroll(
       children: [
-        for (final item in items)
-          GradientCourseCard(
-            width: 230,
-            title: item.title,
-            extra: AppProgressBar(value: item.progress),
-            meta: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    '${(item.progress * 100).round()}% เสร็จแล้ว',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'เรียนต่อ',
-                  style: AppTypography.base(
-                    11,
-                    weight: FontWeight.w600,
-                    color: AppColors.primary,
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-            onTap: () => context.push(item.route),
-          ),
+        for (final item in items) _continueCard(context, item, width: 230),
       ],
     );
   }
@@ -330,8 +303,10 @@ class _HomeDesktop extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // The server's figure is the average progress of
+                          // the learner's enrolled courses, so say that.
                           Text(
-                            'Career Path Progress',
+                            'ความคืบหน้าการเรียนเฉลี่ย',
                             style: AppTypography.base(
                               12,
                               color: AppColors.textSecondary,
@@ -354,8 +329,20 @@ class _HomeDesktop extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 22),
+            if (content.continueItems.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              const _SectionTitle('เรียนต่อ'),
+              const SizedBox(height: 12),
+              CardGrid(
+                columns: 3,
+                children: [
+                  for (final item in content.continueItems)
+                    _continueCard(context, item),
+                ],
+              ),
+            ],
             if (content.recommended.isNotEmpty) ...[
+              const SizedBox(height: 22),
               const _SectionTitle('แนะนำสำหรับคุณ'),
               const SizedBox(height: 12),
               CardGrid(
@@ -380,6 +367,37 @@ class _HomeDesktop extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- shared
+
+/// A course the learner has started: progress and a way back in.
+Widget _continueCard(BuildContext context, HomeContinue item, {double? width}) {
+  return GradientCourseCard(
+    width: width,
+    title: item.title,
+    extra: AppProgressBar(value: item.progress),
+    meta: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            '${(item.progress * 100).round()}% เสร็จแล้ว',
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          'เรียนต่อ',
+          style: AppTypography.base(
+            11,
+            weight: FontWeight.w600,
+            color: AppColors.primary,
+            height: 1.2,
+          ),
+        ),
+      ],
+    ),
+    onTap: () => context.push(item.route),
+  );
+}
 
 Widget _recommendedCard(
   BuildContext context,
