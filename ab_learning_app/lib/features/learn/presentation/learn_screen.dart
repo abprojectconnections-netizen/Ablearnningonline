@@ -48,6 +48,25 @@ class _LearnScreenState extends State<LearnScreen> {
       _courses = null;
       _failed = false;
     });
+    await _fetch();
+  }
+
+  /// Back from a lesson: read the list again so progress and "continue"
+  /// are up to date. The current list stays on screen meanwhile, and a
+  /// failed reload keeps it.
+  Future<void> _refresh() async {
+    if (!mounted || AppDependencies.learnRepository.bundledOnly) return;
+    if (_courses == null || _failed) return;
+    try {
+      final courses = await AppDependencies.learnRepository.enrolled();
+      if (!mounted) return;
+      setState(() => _courses = courses);
+    } on Object catch (e) {
+      debugPrint('my learning failed to refresh: $e');
+    }
+  }
+
+  Future<void> _fetch() async {
     try {
       final courses = await AppDependencies.learnRepository.enrolled();
       if (!mounted) return;
@@ -86,7 +105,8 @@ class _LearnScreenState extends State<LearnScreen> {
     }
     final route = await continueRoute(c.id, resume);
     if (!context.mounted) return;
-    context.push(route);
+    await context.push(route);
+    await _refresh();
   }
 
   @override

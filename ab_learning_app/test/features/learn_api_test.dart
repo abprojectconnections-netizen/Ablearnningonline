@@ -207,6 +207,31 @@ void main() {
     expect(find.text('PLAYER 56'), findsOneWidget);
   });
 
+  testWidgets('coming back from a lesson shows the new progress', (t) async {
+    final learn = _FakeLearn(_two);
+    AppDependencies.learnRepository = learn;
+    AppDependencies.catalogRepository = _FakeCatalog();
+    await _pump(t);
+    expect(find.text('62% เสร็จแล้ว'), findsOneWidget);
+
+    await t.tap(find.text('Go เบื้องต้น'));
+    await t.pumpAndSettle();
+    learn.courses = const [
+      EnrolledCourse(
+        id: '7',
+        title: 'Go เบื้องต้น',
+        progress: 0.8,
+        gradient: AppGradients.brand,
+        resumeRoute: '/player/56',
+      ),
+    ];
+    GoRouter.of(t.element(find.text('PLAYER 56'))).pop();
+    await t.pumpAndSettle();
+
+    expect(find.text('80% เสร็จแล้ว'), findsOneWidget);
+    expect(find.text('62% เสร็จแล้ว'), findsNothing);
+  });
+
   testWidgets('continue reopens the last lesson when it ends the course',
       (t) async {
     AppDependencies.learnRepository = _FakeLearn(_two);
