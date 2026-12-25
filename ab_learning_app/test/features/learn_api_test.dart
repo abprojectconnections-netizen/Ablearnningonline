@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
 import 'package:ab_learning_app/core/network/rest_client.dart';
 import 'package:ab_learning_app/core/network/token_store.dart';
+import 'package:ab_learning_app/features/catalog/data/catalog_models.dart';
+import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
+import 'package:ab_learning_app/features/home/models/home_feed.dart';
 import 'package:ab_learning_app/features/learn/data/learn_repository.dart';
 import 'package:ab_learning_app/features/learn/presentation/learn_sample_data.dart';
 import 'package:ab_learning_app/features/learn/presentation/learn_screen.dart';
@@ -38,6 +41,45 @@ class _FakeAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// A server curriculum for course 7: lessons 54, 55 and 56.
+class _FakeCatalog implements CatalogRepository {
+  _FakeCatalog({this.lessonIds = const [54, 55, 56], this.fail = false});
+  final List<int> lessonIds;
+  final bool fail;
+
+  @override
+  bool get bundledOnly => false;
+
+  @override
+  Future<List<CatalogSection>?> curriculum(String courseId) async {
+    if (fail) throw Exception('offline');
+    return [
+      CatalogSection(
+        id: 1,
+        title: 'Intro',
+        lessons: [
+          for (final id in lessonIds)
+            CatalogLesson(id: id, title: 'L$id', durationSeconds: 60),
+        ],
+      ),
+    ];
+  }
+
+  @override
+  Future<HomeFeed?> homeFeed() async => null;
+  @override
+  Future<CatalogCourse?> course(String id) async => null;
+  @override
+  Future<LessonDetail?> lesson(String id) async => null;
+  @override
+  Future<bool> saveProgress(
+    String lessonId, {
+    required int watchedSeconds,
+    required String status,
+  }) async =>
+      true;
 }
 
 class _FakeLearn implements LearnRepository {
@@ -155,8 +197,55 @@ void main() {
     expect(find.text('0% เสร็จแล้ว'), findsOneWidget);
   });
 
-  testWidgets('continue opens the lesson the learner stopped at', (t) async {
+  testWidgets('continue opens the lesson after the last one completed',
+      (t) async {
     AppDependencies.learnRepository = _FakeLearn(_two);
+    AppDependencies.catalogRepository = _FakeCatalog();
+    await _pump(t);
+    await t.tap(find.text('Go เบื้องต้น'));
+    await t.pumpAndSettle();
+    expect(find.text('PLAYER 56'), findsOneWidget);
+  });
+
+  testWidgets('coming back from a lesson shows the new progress', (t) async {
+    final learn = _FakeLearn(_two);
+    AppDependencies.learnRepository = learn;
+    AppDependencies.catalogRepository = _FakeCatalog();
+    await _pump(t);
+    expect(find.text('62% เสร็จแล้ว'), findsOneWidget);
+
+    await t.tap(find.text('Go เบื้องต้น'));
+    await t.pumpAndSettle();
+    learn.courses = const [
+      EnrolledCourse(
+        id: '7',
+        title: 'Go เบื้องต้น',
+        progress: 0.8,
+        gradient: AppGradients.brand,
+        resumeRoute: '/player/56',
+      ),
+    ];
+    GoRouter.of(t.element(find.text('PLAYER 56'))).pop();
+    await t.pumpAndSettle();
+
+    expect(find.text('80% เสร็จแล้ว'), findsOneWidget);
+    expect(find.text('62% เสร็จแล้ว'), findsNothing);
+  });
+
+  testWidgets('continue reopens the last lesson when it ends the course',
+      (t) async {
+    AppDependencies.learnRepository = _FakeLearn(_two);
+    AppDependencies.catalogRepository = _FakeCatalog(lessonIds: [54, 55]);
+    await _pump(t);
+    await t.tap(find.text('Go เบื้องต้น'));
+    await t.pumpAndSettle();
+    expect(find.text('PLAYER 55'), findsOneWidget);
+  });
+
+  testWidgets('continue still works when the curriculum fails to load',
+      (t) async {
+    AppDependencies.learnRepository = _FakeLearn(_two);
+    AppDependencies.catalogRepository = _FakeCatalog(fail: true);
     await _pump(t);
     await t.tap(find.text('Go เบื้องต้น'));
     await t.pumpAndSettle();

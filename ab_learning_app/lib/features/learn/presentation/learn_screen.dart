@@ -11,6 +11,7 @@ import '../../../core/widgets/app_progress_bar.dart';
 import '../../../core/widgets/gradient_course_card.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../corporate/presentation/company_paths_section.dart';
+import '../application/continue_route.dart';
 import 'learn_sample_data.dart';
 import '../../../core/widgets/role_scaffold.dart';
 import '../../../core/widgets/app_state_view.dart';
@@ -47,6 +48,25 @@ class _LearnScreenState extends State<LearnScreen> {
       _courses = null;
       _failed = false;
     });
+    await _fetch();
+  }
+
+  /// Back from a lesson: read the list again so progress and "continue"
+  /// are up to date. The current list stays on screen meanwhile, and a
+  /// failed reload keeps it.
+  Future<void> _refresh() async {
+    if (!mounted || AppDependencies.learnRepository.bundledOnly) return;
+    if (_courses == null || _failed) return;
+    try {
+      final courses = await AppDependencies.learnRepository.enrolled();
+      if (!mounted) return;
+      setState(() => _courses = courses);
+    } on Object catch (e) {
+      debugPrint('my learning failed to refresh: $e');
+    }
+  }
+
+  Future<void> _fetch() async {
     try {
       final courses = await AppDependencies.learnRepository.enrolled();
       if (!mounted) return;
@@ -77,8 +97,17 @@ class _LearnScreenState extends State<LearnScreen> {
     );
   }
 
-  void _resume(BuildContext context, EnrolledCourse c) =>
-      context.push(c.resumeRoute ?? '/player/${c.nextLessonId}');
+  Future<void> _resume(BuildContext context, EnrolledCourse c) async {
+    final resume = c.resumeRoute;
+    if (resume == null) {
+      context.push('/player/${c.nextLessonId}');
+      return;
+    }
+    final route = await continueRoute(c.id, resume);
+    if (!context.mounted) return;
+    await context.push(route);
+    await _refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
