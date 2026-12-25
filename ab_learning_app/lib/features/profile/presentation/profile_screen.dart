@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_dependencies.dart';
+import '../../../core/events/learning_events.dart';
 import '../../../core/router/nav_targets.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
@@ -90,6 +91,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _refresh();
+    LearningEvents.changed.addListener(_loadStats);
+  }
+
+  @override
+  void dispose() {
+    LearningEvents.changed.removeListener(_loadStats);
+    super.dispose();
   }
 
   ProfileStats? _stats;

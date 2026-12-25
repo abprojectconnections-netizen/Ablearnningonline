@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_dependencies.dart';
+import '../../../core/events/learning_events.dart';
 import '../../../core/theme/colors.dart';
 import '../../../data/mock/mock_repository.dart';
 import '../../../data/mock/models.dart';
@@ -209,7 +210,9 @@ class _VideoPlayerScreenState extends State<HifiVideoPlayerScreen> {
       );
       return;
     }
-    if (!saved) {
+    if (saved) {
+      LearningEvents.notifyChanged();
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('บันทึกความคืบหน้าไม่สำเร็จ')),
       );

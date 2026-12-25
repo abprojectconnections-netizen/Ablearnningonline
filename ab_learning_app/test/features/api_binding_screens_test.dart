@@ -1,4 +1,5 @@
 import 'package:ab_learning_app/core/di/app_dependencies.dart';
+import 'package:ab_learning_app/core/events/learning_events.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_models.dart';
 import 'package:ab_learning_app/features/catalog/data/catalog_repository.dart';
 import 'package:ab_learning_app/features/course/presentation/curriculum_screen.dart';
@@ -329,11 +330,17 @@ void main() {
       await tester.pumpWidget(_app('/player/11'));
       await tester.pumpAndSettle();
 
+      var events = 0;
+      void count() => events++;
+      LearningEvents.changed.addListener(count);
+      addTearDown(() => LearningEvents.changed.removeListener(count));
+
       await tester.tap(find.textContaining('บทเรียนถัดไป'));
       await tester.pumpAndSettle();
 
       expect(catalog.saved, ['11:completed:90']);
       expect(find.text('Server Lesson Two'), findsWidgets);
+      expect(events, 1, reason: 'Home and My Learning must hear about it');
     });
 
     testWidgets('desktop: next saves progress too, then opens the next lesson',
